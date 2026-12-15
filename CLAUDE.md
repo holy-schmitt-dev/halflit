@@ -6,6 +6,7 @@ Halflit is a free, open-source (MIT), local-only macOS menu bar app that schedul
 - Everything committed is published to a public GitHub repo. No secrets, tokens, internal studio names, internal URLs, personal names or personal email addresses in code, docs, tests, comments or commit messages.
 - The only public contact is help@holyschmittstudios.dev. Copyright holder: Holy Schmitt Studios LLC.
 - Never edit git config. Never add .gitlab-ci.yml or .github/workflows (no CI; tests run locally).
+- Commit messages never carry Co-Authored-By or any other tool attribution trailer. The repo settings file under .claude turns attribution off; keep it.
 
 ## Local only, no network
 - No URLSession, Network framework, sockets, analytics, crash reporters, update checkers or third-party SDKs. Opening a URL in the user's browser (NSWorkspace.open) is the only allowed exception, from an explicit user click.
