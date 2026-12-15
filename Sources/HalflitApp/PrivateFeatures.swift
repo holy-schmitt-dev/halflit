@@ -21,6 +21,60 @@ struct PrivateChange: Hashable, Sendable {
     let result: Result
 }
 
+/// What the Schedule window shows for one private feature: its probe state, without PrivateBridge types.
+struct PrivateFeatureStatus: Hashable, Sendable, Identifiable {
+    enum State: Hashable, Sendable {
+        case notChecked
+        /// Classes, selectors and reads are fine, and this macOS build passed a hardware spike.
+        case available
+        /// Classes, selectors and reads are fine, but this macOS build has not passed a spike.
+        case untested
+        case unavailable(String)
+        case degraded(String)
+    }
+
+    /// The config name used by the kill switch: nightShift, trueTone, displayBrightness, keyboardBacklight.
+    let key: String
+    let name: String
+    var state: State
+    var id: String { key }
+
+    static let all: [PrivateFeatureStatus] = Feature.allCases.map {
+        PrivateFeatureStatus(key: $0.rawValue, name: PrivateFeatureApplier.displayName($0), state: .notChecked)
+    }
+}
+
+/// Probes the private features. The app uses the helper; tests use a fake.
+@MainActor protocol PrivateFeatureProbing: AnyObject {
+    /// Reports each feature once, on the main actor. A feature whose kill switch is off is not probed.
+    func probe(disabled: Set<String>, completion: @escaping @MainActor @Sendable (PrivateFeatureStatus) -> Void)
+}
+
+/// Asks the helper to probe each feature. Probes only read; they never change a setting.
+@MainActor final class HelperFeatureProber: PrivateFeatureProbing {
+    private let client = HelperClient(switches: KillSwitches.allOff)
+
+    func probe(disabled: Set<String>, completion: @escaping @MainActor @Sendable (PrivateFeatureStatus) -> Void) {
+        client.update(switches: PrivateFeatureApplier.switches(disabled))
+        for feature in Feature.allCases {
+            client.probe(feature) { result in
+                let status = PrivateFeatureStatus(key: feature.rawValue, name: PrivateFeatureApplier.displayName(feature),
+                                                  state: Self.state(result))
+                Task { @MainActor in completion(status) }
+            }
+        }
+    }
+
+    nonisolated private static func state(_ result: ProbeResult) -> PrivateFeatureStatus.State {
+        if let degraded = result.degraded { return .degraded(degraded) }
+        switch result.capability {
+        case .available: return .available
+        case .untested: return .untested
+        case .unavailable(let reason): return .unavailable(reason)
+        }
+    }
+}
+
 /// Sends scene properties that need a private framework to the helper. Until the helper is bundled
 /// into Halflit.app (a later manual step) every call reports the helper could not be reached.
 @MainActor final class PrivateFeatureApplier {
@@ -75,11 +129,11 @@ struct PrivateChange: Hashable, Sendable {
         return 0.5
     }
 
-    private static func switches(_ disabled: Set<String>) -> KillSwitches {
+    nonisolated static func switches(_ disabled: Set<String>) -> KillSwitches {
         KillSwitches(disabled: Set(disabled.compactMap(Feature.init(rawValue:))))
     }
 
-    private static func displayName(_ feature: Feature) -> String {
+    nonisolated static func displayName(_ feature: Feature) -> String {
         switch feature {
         case .nightShift: "Night Shift"
         case .trueTone: "True Tone"

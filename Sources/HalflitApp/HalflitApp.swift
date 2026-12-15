@@ -30,8 +30,7 @@ struct HalflitApp: App {
         MenuBarExtra {
             MenuPopover(model: delegate.model)
         } label: {
-            Image(systemName: "circle.lefthalf.filled")
-                .accessibilityLabel("Halflit")
+            MenuBarLabel(model: delegate.model)
         }
         .menuBarExtraStyle(.window)
 

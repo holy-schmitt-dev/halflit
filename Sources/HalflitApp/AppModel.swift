@@ -15,8 +15,24 @@ struct PopoverStatus: Equatable, Sendable {
     var isPaused: Bool
 }
 
+/// The menu bar symbol: sun.horizon for light, moon for dark, with a small badge when paused or held.
+struct MenuGlyph: Equatable, Sendable {
+    var symbol: String
+    var badge: String?
+    var accessibilityLabel: String
+}
+
 /// Plain-English text for scenes, rules and switches. App copy is English for now.
 enum StatusText {
+    static func glyph(appearance: Appearance?, isPaused: Bool, isHeld: Bool) -> MenuGlyph {
+        let symbol = appearance == .dark ? "moon" : "sun.horizon"
+        let badge: String? = isPaused ? "pause.fill" : isHeld ? "hand.raised.fill" : nil
+        var label = "Halflit"
+        if let appearance { label += ", \(appearance == .dark ? "Dark" : "Light")" }
+        if isPaused { label += ", paused" } else if isHeld { label += ", switch held" }
+        return MenuGlyph(symbol: symbol, badge: badge, accessibilityLabel: label)
+    }
+
     static func status(step: EngineStep?, rules: [Rule], now: Date, isPaused: Bool,
                        hasOverride: Bool, banner: String?) -> PopoverStatus {
         var hold: String?
@@ -164,6 +180,8 @@ enum StatusText {
     private(set) var locationPermission: LocationPermission
     /// Bumped whenever the engine changes, so views that read status refresh.
     private(set) var revision = 0
+    /// Each private feature's probe state, for the Schedule window.
+    private(set) var privateFeatures = PrivateFeatureStatus.all
 
     @ObservationIgnored let runner: EngineRunner
     @ObservationIgnored private let store: ConfigStore
@@ -171,16 +189,20 @@ enum StatusText {
     @ObservationIgnored private let loginItem: LoginItem
     @ObservationIgnored private let dock: DockPresence
     @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored private let timeZone: () -> TimeZone
+    @ObservationIgnored private let prober: (any PrivateFeatureProbing)?
     @ObservationIgnored private let onConfigSaved: (AppConfig) -> Void
 
     /// - Parameters:
     ///   - makeApplier: builds the scene applier from the loaded state and config.
     ///   - makeSignals: builds the guard signals from the loaded config.
+    ///   - prober: probes the private features for the Schedule window; nil leaves them "not checked".
     ///   - onConfigSaved: passes a new config to the adapters built above.
     init(store: ConfigStore, makeApplier: (RuntimeState, AppConfig) -> any SceneApplying,
          makeSignals: (AppConfig) -> any GuardSignals, wake: any WakeScheduler, fixer: any LocationFixing,
          loginService: any LoginItemService, activation: any ActivationPolicyControlling, now: @escaping () -> Date,
-         timeZone: @escaping () -> TimeZone, onConfigSaved: @escaping (AppConfig) -> Void = { _ in }) {
+         timeZone: @escaping () -> TimeZone, prober: (any PrivateFeatureProbing)? = nil,
+         onConfigSaved: @escaping (AppConfig) -> Void = { _ in }) {
         let loadedConfig = store.loadConfig()
         let loadedState = store.loadState()
         self.store = store
@@ -192,6 +214,8 @@ enum StatusText {
         self.locationPermission = fixer.permission
         self.dock = DockPresence(activation: activation)
         self.now = now
+        self.timeZone = timeZone
+        self.prober = prober
         self.onConfigSaved = onConfigSaved
         self.runner = EngineRunner(config: loadedConfig.value, state: loadedState.value,
                                    applier: makeApplier(loadedState.value, loadedConfig.value),
@@ -241,6 +265,7 @@ enum StatusText {
             activation: AppActivation(),
             now: now,
             timeZone: { TimeZone.current },
+            prober: HelperFeatureProber(),
             onConfigSaved: { config in
                 applier?.update(disabledPrivateFeatures: config.disabledPrivateFeatures)
                 signals?.settings = config.guardSettings
@@ -285,6 +310,20 @@ enum StatusText {
             default: nil
             }
         }
+    }
+
+    /// The menu bar symbol for the scene the schedule wants now.
+    var menuGlyph: MenuGlyph {
+        _ = revision
+        return StatusText.glyph(appearance: runner.lastStep?.state.scene.appearance, isPaused: runner.isPaused,
+                                isHeld: runner.lastStep?.decision.hold != nil)
+    }
+
+    /// Today's Day Strip at the location in use.
+    func dayStrip() -> DayStripModel {
+        _ = revision
+        return DayStripModel(rules: config.schedule.rules, location: runner.location?.coordinate,
+                             timeZone: timeZone(), now: now())
     }
 
     func setPaused(_ paused: Bool) { runner.setPaused(paused) }
@@ -351,6 +390,57 @@ enum StatusText {
                  scene: Scene(appearance: .dark))
         ]
         save(updated)
+    }
+
+    /// Saves a rule's new trigger from the Day Strip. Returns false for an unknown rule or an invalid trigger.
+    @discardableResult
+    func setTrigger(_ trigger: Trigger, forRule id: UUID) -> Bool {
+        guard let index = config.schedule.rules.firstIndex(where: { $0.id == id }) else { return false }
+        var rule = config.schedule.rules[index]
+        rule.trigger = trigger
+        do { try rule.validate() } catch { return false }
+        var updated = config
+        updated.schedule.rules[index] = rule
+        save(updated)
+        return true
+    }
+
+    func setRuleEnabled(_ enabled: Bool, forRule id: UUID) {
+        guard let index = config.schedule.rules.firstIndex(where: { $0.id == id }) else { return }
+        var updated = config
+        updated.schedule.rules[index].isEnabled = enabled
+        save(updated)
+    }
+
+    func setGuardSignal(_ signal: GuardSignal, enabled: Bool) {
+        var updated = config
+        if enabled { updated.guardSettings.enabled.insert(signal) } else { updated.guardSettings.enabled.remove(signal) }
+        save(updated)
+    }
+
+    func setDetectsManualChanges(_ detects: Bool) {
+        var updated = config
+        updated.detectsManualChanges = detects
+        save(updated)
+    }
+
+    func isPrivateFeatureOn(_ key: String) -> Bool { !config.disabledPrivateFeatures.contains(key) }
+
+    /// A private feature's kill switch. Off means Halflit makes no private call for it at all.
+    func setPrivateFeature(_ key: String, on: Bool) {
+        var updated = config
+        if on { updated.disabledPrivateFeatures.remove(key) } else { updated.disabledPrivateFeatures.insert(key) }
+        save(updated)
+        checkPrivateFeatures()
+    }
+
+    /// Probes the private features again. Probes only read.
+    func checkPrivateFeatures() {
+        guard let prober else { return }
+        prober.probe(disabled: config.disabledPrivateFeatures) { [weak self] status in
+            guard let self, let index = privateFeatures.firstIndex(where: { $0.key == status.key }) else { return }
+            privateFeatures[index] = status
+        }
     }
 
     func refreshLocation(force: Bool) {
