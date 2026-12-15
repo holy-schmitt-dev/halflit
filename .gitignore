@@ -1,0 +1,21 @@
+# Build output
+.build/
+.swiftpm/
+DerivedData/
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+build/
+dist/
+*.dmg
+*.profraw
+.DS_Store
+
+# Never commit signing material or secrets
+*.p12
+*.cer
+*.mobileprovision
+*.provisionprofile
+*.key
+*.pem
+.env
+.env.*
