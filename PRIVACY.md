@@ -14,6 +14,15 @@ When you turn on a feature that changes your Mac or other apps, Halflit reads an
 - VS Code and Cursor: reads and edits the color theme lines in your settings.json, and keeps a one-time copy of the file next to it (settings.json.halflit-backup). Your other settings and comments are left as they are.
 - Xcode: reads and changes its light or dark editor theme setting.
 
+Don't-interrupt guard: to hold a switch while you are presenting, sharing your screen or on a call, Halflit checks the following on your Mac when a switch is due, and again every minute while a switch is held:
+
+- whether an app is fullscreen on the current space, using only each window's app, size and layer;
+- which apps are keeping the display awake;
+- the names of running processes, to spot known screen sharing helpers;
+- whether a camera is in use, and whether a microphone is in use while a call app is running.
+
+These are on/off checks. Halflit never reads window contents, window titles or what is on your screen, never opens or records from a camera or microphone, and does not store the results. Each check can be turned off. None of them asks for a permission.
+
 None of this leaves your Mac.
 
 This policy will be updated before release to describe exactly what the shipped app does.

@@ -201,7 +201,7 @@ Hold applying switches while any enabled signal is true. When the signal clears,
 | Focus is on (later) | INFocusStatusCenter | Needs an authorization prompt; v1.1. |
 
 - A held switch shows "Held: video call" in the popover, and a menu bar glyph badge. No system notifications in v1, so no Notifications permission.
-- Maximum hold: configurable, default no limit. An "apply anyway" button.
+- Maximum hold: configurable (or no limit), default 2 hours, then the switch applies anyway. Signals are checked again every 60 s while a switch is held. An "apply anyway" button.
 - **Pause until next switch:** one tap in the popover, from the menu, the CLI, a URL and an App Intent. Stores the next fire instant; the scheduler applies nothing until then. Per property or all. Auto-clears. Also reachable as "pause for N minutes" and "resume".
 
 ### 6.7 Automation hooks (Shortcuts App Intents, URL scheme, CLI)

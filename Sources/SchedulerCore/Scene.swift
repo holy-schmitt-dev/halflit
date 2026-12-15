@@ -122,6 +122,13 @@ public struct Scene: Codable, Hashable, Sendable {
         return result
     }
 
+    /// The properties this scene sets whose value differs from `current`: what applying it would change.
+    public func differences(from current: Scene) -> Scene {
+        var result = Scene()
+        for p in setProperties where only(p) != current.only(p) { result.copy(p, from: self) }
+        return result
+    }
+
     public func validate() throws(ValidationError) {
         if case .on(let warmth) = nightShift, !(warmth.isFinite && (0...1).contains(warmth)) {
             throw .warmthOutOfRange(warmth)

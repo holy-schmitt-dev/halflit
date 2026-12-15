@@ -5,7 +5,9 @@ import XCTest
 final class SafetyTests: XCTestCase {
     func testTestsNeverBuildRealSystemSeams() throws {
         let here = URL(fileURLWithPath: #filePath)
-        let real = ["NSAppleScriptRunner", "SystemDefaultsStore", "WorkspaceAppEnvironment", "WorkspaceWallpaperAdapter"]
+        let real = ["NSAppleScriptRunner", "SystemDefaultsStore", "WorkspaceAppEnvironment", "WorkspaceWallpaperAdapter",
+                    "WindowServerFullscreenProbe", "PowerAssertionDisplaySleepProbe", "LibprocProcessNameProbe",
+                    "CoreMediaIOCameraProbe", "CoreAudioMicrophoneProbe"]
         let files = try FileManager.default.contentsOfDirectory(at: here.deletingLastPathComponent(), includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "swift" && $0.lastPathComponent != here.lastPathComponent }
         XCTAssertGreaterThan(files.count, 3)

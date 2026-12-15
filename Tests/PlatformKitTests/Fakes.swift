@@ -6,7 +6,7 @@ import XCTest
 @testable import SchedulerCore
 
 // Fakes for every system seam. Tests never construct NSAppleScriptRunner, SystemDefaultsStore,
-// WorkspaceAppEnvironment or WorkspaceWallpaperAdapter (SafetyTests checks this).
+// WorkspaceAppEnvironment, WorkspaceWallpaperAdapter or a real guard probe (SafetyTests checks this).
 
 @MainActor final class FakeScripts: AppleScriptRunner {
     var scripts: [String] = []
@@ -81,6 +81,24 @@ import XCTest
         return .applied
     }
     func restore() throws {}
+}
+
+/// One fake for every guard probe. Counts reads so tests can check a turned-off signal is never read.
+@MainActor final class FakeGuardProbes: FullscreenProbe, DisplaySleepProbe, ProcessNameProbe {
+    var fullscreen = false
+    var displaySleepApps: Set<String> = []
+    var processNames: Set<String> = []
+    var reads: [String] = []
+
+    func isFullscreenAppOnActiveSpace() -> Bool { reads.append("fullscreen"); return fullscreen }
+    func appsPreventingDisplaySleep() -> Set<String> { reads.append("displaySleep"); return displaySleepApps }
+    func runningProcessNames() -> Set<String> { reads.append("processes"); return processNames }
+}
+
+@MainActor final class FakeDevice: DeviceInUseProbe {
+    var inUse = false
+    var reads = 0
+    func isInUse() -> Bool { reads += 1; return inUse }
 }
 
 extension XCTestCase {
