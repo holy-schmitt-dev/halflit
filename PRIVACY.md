@@ -4,7 +4,19 @@ Last updated: December 15, 2026
 
 Halflit runs only on your Mac. It does not collect, send or sell any data. It has no analytics, no crash reporting service, no account and makes no network requests.
 
-Settings are stored in a local file on your Mac (~/Library/Application Support/Halflit/). If you allow location access, Halflit uses your approximate location once to compute sunrise and sunset on your Mac; the location is not sent anywhere.
+Halflit keeps two plain JSON files in ~/Library/Application Support/Halflit/ on your Mac:
+
+- config.json, your settings: your rules, quick scenes, don't-interrupt settings and location choices (a city you picked, coordinates you typed, and the last approximate location fix if you turned that on).
+- state.json, what Halflit needs to carry on after a restart: whether the schedule is paused, changes you made by hand that it is keeping, what it last switched, the settings it changed first so it can put them back (the file path of each display's previous wallpaper, your previous Terminal profile, and your previous Xcode, VS Code and Cursor theme values), and when the last location fix arrived.
+
+If one of these files cannot be read, or was written by a newer version of Halflit, it is renamed and kept next to the new one, never overwritten. Halflit also writes short entries to the macOS system log on your Mac, such as which setting it switched and any error message (which can include a file path, for example a wallpaper that was not found). The log entries do not include your location.
+
+Location: Halflit uses a location only to calculate sunrise and sunset on your Mac. It does not look up addresses or place names and does not send your location anywhere.
+
+- If you turn on "Use my approximate location" and allow it, Halflit asks macOS for one approximate (reduced accuracy) location. It asks again at most once a week, when your time zone changes, and when you turn the setting on or allow access. The location is rounded to two decimal places (about 1 km) and saved in config.json. Turning the setting off deletes the saved fix.
+- Otherwise Halflit uses a city you pick from a list built into the app, coordinates you type, or a rough guess from your time zone, and says when it is guessing.
+
+Open at Login: only if you turn it on, Halflit asks macOS to open it when you log in. You can turn it off in Halflit or in System Settings.
 
 When you turn on a feature that changes your Mac or other apps, Halflit reads and changes these settings on your Mac only:
 
@@ -13,6 +25,7 @@ When you turn on a feature that changes your Mac or other apps, Halflit reads an
 - Terminal: if Terminal is already running, asks it to switch its default and open windows to the profile you chose (macOS asks you once for Automation permission).
 - VS Code and Cursor: reads and edits the color theme lines in your settings.json, and keeps a one-time copy of the file next to it (settings.json.halflit-backup). Your other settings and comments are left as they are.
 - Xcode: reads and changes its light or dark editor theme setting.
+- Night Shift, True Tone, display brightness and keyboard backlight: reads and changes them through a helper that runs on your Mac, and remembers each previous value so it can be put back.
 
 Don't-interrupt guard: to hold a switch while you are presenting, sharing your screen or on a call, Halflit checks the following on your Mac when a switch is due, and again every minute while a switch is held:
 

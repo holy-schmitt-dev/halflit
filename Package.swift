@@ -18,6 +18,9 @@ let package = Package(
         .target(name: "PrivateBridge"),
         // The XPC service that hosts PrivateBridge. Bundling it into the app is a later manual step.
         .executableTarget(name: "HalflitHelper", dependencies: ["PrivateBridge"]),
+        // The menu bar app. Reaches PrivateBridge only through HelperClient, in one file (PrivateFeatures.swift).
+        .executableTarget(name: "HalflitApp", dependencies: ["SchedulerCore", "PlatformKit", "PrivateBridge"]),
+        .testTarget(name: "HalflitAppTests", dependencies: ["HalflitApp", "SchedulerCore", "PlatformKit"]),
         .testTarget(name: "PrivateBridgeTests", dependencies: ["PrivateBridge"]),
         .testTarget(name: "SchedulerCoreTests", dependencies: ["SchedulerCore"]),
         .testTarget(name: "PlatformKitTests", dependencies: ["PlatformKit", "SchedulerCore"])

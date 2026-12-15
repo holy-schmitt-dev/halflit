@@ -17,9 +17,12 @@ final class ContainmentTests: XCTestCase {
         let allowed = ["PrivateBridge", "HalflitHelper"].map { sources.appendingPathComponent($0).path + "/" }
         let files = try swiftFiles(in: sources).filter { file in !allowed.contains { file.path.hasPrefix($0) } }
         XCTAssertFalse(files.isEmpty)
+        // The app reaches the helper through HelperClient, from this one file only. Every other token
+        // stays forbidden there too.
+        let appDoor = sources.appendingPathComponent("HalflitApp/PrivateFeatures.swift").path
         for file in files {
             let text = try String(contentsOf: file, encoding: .utf8)
-            for token in tokens {
+            for token in tokens where !(token == "import PrivateBridge" && file.path == appDoor) {
                 XCTAssertFalse(text.contains(token), "\(file.lastPathComponent) uses \(token)")
             }
         }
