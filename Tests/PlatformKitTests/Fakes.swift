@@ -95,6 +95,17 @@ import XCTest
     func runningProcessNames() -> Set<String> { reads.append("processes"); return processNames }
 }
 
+/// Records Shortcut names instead of running /usr/bin/shortcuts.
+@MainActor final class FakeShortcuts: ShortcutsRunning {
+    var ran: [String] = []
+    var failure: PlatformError?
+
+    func run(_ name: String) throws {
+        if let failure { throw failure }
+        ran.append(try ShortcutName.validated(name))
+    }
+}
+
 @MainActor final class FakeDevice: DeviceInUseProbe {
     var inUse = false
     var reads = 0

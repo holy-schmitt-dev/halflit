@@ -8,7 +8,8 @@ final class SafetyTests: XCTestCase {
         let real = ["AppModel.live", "SystemSceneApplier(", "PrivateFeatureApplier(", "HelperClient(", "TimerWakeScheduler(",
                     "CoreLocationFixer(", "MainAppLoginItem(", "AppActivation(", "AppDelegate(", "SystemGuardSignals(",
                     "ConfigStore.defaultDirectory", "NotificationCenter.default", "NSWorkspace.shared", "SMAppService.mainApp",
-                    "NSApplication.shared"]
+                    "NSApplication.shared", "DistributedHookCenter(", "DistributedNotificationCenter",
+                    "ProcessShortcutsRunner(", "SavedFiles.defaultDirectory"]
         let files = try FileManager.default.contentsOfDirectory(at: here.deletingLastPathComponent(), includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "swift" && $0.lastPathComponent != here.lastPathComponent }
         XCTAssertGreaterThan(files.count, 3)

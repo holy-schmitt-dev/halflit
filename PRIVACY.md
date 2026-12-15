@@ -36,6 +36,14 @@ Don't-interrupt guard: to hold a switch while you are presenting, sharing your s
 
 These are on/off checks. Halflit never reads window contents, window titles or what is on your screen, never opens or records from a camera or microphone, and does not store the results. Each check can be turned off. None of them asks for a permission.
 
+Shortcuts you name in a scene: if a scene names a Shortcut (for example one that turns on a Focus), Halflit runs that Shortcut on your Mac with the macOS shortcuts command when the scene applies. It runs only Shortcuts you named in your own settings, never one named by a link, the command line or another app. Shortcuts may ask for your permission the first time a Shortcut runs, and the Shortcut does whatever you built it to do.
+
+Automation (all on your Mac):
+
+- The halflit command line asks the running app for its status, applies one of your scenes, pauses or resumes. It talks to the app through macOS notifications that stay within your login session; nothing listens on the network. When Halflit is not running, it reads config.json and state.json to show your status and never changes them. halflit doctor prints your macOS version and whether each feature is available, for you to paste into a bug report if you choose; it does not include your location, file paths or scene names.
+- halflit:// links can show status, apply one of your scenes, pause and resume. Links cannot change settings, write files, run a Shortcut by name or turn features on or off. Links that are not allowed are ignored and noted in the system log. Halflit never opens a link in reply, so the answer to a status link is written only to the system log.
+- Shortcuts actions (Apply Scene, Pause Schedule, Resume Schedule, Get Halflit Status) run inside Halflit when you or your Shortcut uses them.
+
 None of this leaves your Mac.
 
 This policy will be updated before release to describe exactly what the shipped app does.

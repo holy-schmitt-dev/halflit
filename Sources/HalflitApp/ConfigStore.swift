@@ -1,4 +1,5 @@
 import Foundation
+import HalflitHooks
 import PlatformKit
 import SchedulerCore
 
@@ -126,10 +127,8 @@ enum ConfigStoreError: Error, Equatable, CustomStringConvertible {
         self.now = now
     }
 
-    static func defaultDirectory() -> URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appending(path: "Halflit", directoryHint: .isDirectory)
-    }
+    /// The same folder the halflit CLI reads.
+    static func defaultDirectory() -> URL { SavedFiles.defaultDirectory() }
 
     struct Loaded<Value> {
         var value: Value

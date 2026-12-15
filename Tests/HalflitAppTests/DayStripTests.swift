@@ -1,4 +1,5 @@
 import Foundation
+import HalflitHooks
 import PlatformKit
 import SchedulerCore
 import XCTest

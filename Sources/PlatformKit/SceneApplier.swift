@@ -29,11 +29,15 @@ public struct FeatureOutcome: Hashable, Sendable {
     public var appearance: (any AppearanceAdapter)?
     public var wallpaper: WallpaperController?
     public var devThemes: [any DevThemeAdapter]
+    /// Runs the scene's Shortcut (the Focus link, docs/SPEC.md 6.5). Nil switches that off.
+    public var shortcuts: (any ShortcutsRunning)?
 
-    public init(appearance: (any AppearanceAdapter)? = nil, wallpaper: WallpaperController? = nil, devThemes: [any DevThemeAdapter] = []) {
+    public init(appearance: (any AppearanceAdapter)? = nil, wallpaper: WallpaperController? = nil, devThemes: [any DevThemeAdapter] = [],
+                shortcuts: (any ShortcutsRunning)? = nil) {
         self.appearance = appearance
         self.wallpaper = wallpaper
         self.devThemes = devThemes
+        self.shortcuts = shortcuts
     }
 
     public func apply(_ scene: Scene) -> [FeatureOutcome] {
@@ -70,8 +74,19 @@ public struct FeatureOutcome: Hashable, Sendable {
         }
         if scene.displayBrightness != nil { record(.displayBrightness, Self.notInThisBuild) }
         if scene.keyboardBacklight != nil { record(.keyboardBacklight, Self.notInThisBuild) }
-        if scene.focusShortcut != nil { record(.focusShortcut, Self.notInThisBuild) }
+        if let name = scene.focusShortcut { record(.focusShortcut, runShortcut(name)) }
         return outcomes
+    }
+
+    /// Starts the Shortcut the user named in the scene. "Applied" means it started; Shortcuts runs it from there.
+    private func runShortcut(_ name: String) -> FeatureResult {
+        guard let shortcuts else { return .unavailable("Running Shortcuts is off") }
+        do {
+            try shortcuts.run(name)
+            return .applied
+        } catch {
+            return .failed("\(error)")
+        }
     }
 
     /// Restores the wallpaper and each dev theme adapter. One failure does not stop the others.

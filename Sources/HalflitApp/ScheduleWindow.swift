@@ -1,4 +1,5 @@
 import AppKit
+import HalflitHooks
 import SchedulerCore
 import SwiftUI
 

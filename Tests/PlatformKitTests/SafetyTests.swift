@@ -7,7 +7,7 @@ final class SafetyTests: XCTestCase {
         let here = URL(fileURLWithPath: #filePath)
         let real = ["NSAppleScriptRunner", "SystemDefaultsStore", "WorkspaceAppEnvironment", "WorkspaceWallpaperAdapter",
                     "WindowServerFullscreenProbe", "PowerAssertionDisplaySleepProbe", "LibprocProcessNameProbe",
-                    "CoreMediaIOCameraProbe", "CoreAudioMicrophoneProbe"]
+                    "CoreMediaIOCameraProbe", "CoreAudioMicrophoneProbe", "ProcessShortcutsRunner", "Process"]
         let files = try FileManager.default.contentsOfDirectory(at: here.deletingLastPathComponent(), includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "swift" && $0.lastPathComponent != here.lastPathComponent }
         XCTAssertGreaterThan(files.count, 3)

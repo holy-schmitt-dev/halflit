@@ -74,6 +74,32 @@ import XCTest
         XCTAssertEqual(xcode.applied.first?.1, .light)
     }
 
+    func testFocusLinkRunsTheScenesShortcut() {
+        let shortcuts = FakeShortcuts()
+        let applier = SceneApplier(appearance: FakeAppearance(), shortcuts: shortcuts)
+        XCTAssertEqual(applier.apply(Scene(appearance: .dark)).map(\.feature), [.appearance])
+        XCTAssertEqual(shortcuts.ran, [], "a scene without a Shortcut runs none")
+
+        let outcomes = applier.apply(Scene(appearance: .dark, focusShortcut: "Evening \"Focus\"; rm -rf ~"))
+        XCTAssertEqual(outcomes.last, FeatureOutcome(feature: .focusShortcut, result: .applied))
+        XCTAssertEqual(shortcuts.ran, ["Evening \"Focus\"; rm -rf ~"], "the name is passed through as one argument")
+
+        shortcuts.failure = PlatformError("not found")
+        XCTAssertEqual(applier.apply(Scene(focusShortcut: "Gone")), [FeatureOutcome(feature: .focusShortcut, result: .failed("not found"))])
+        XCTAssertEqual(SceneApplier().apply(Scene(focusShortcut: "Evening")),
+                       [FeatureOutcome(feature: .focusShortcut, result: .unavailable("Running Shortcuts is off"))])
+    }
+
+    func testShortcutArgumentsAreAnArrayAndNamesAreChecked() throws {
+        XCTAssertEqual(try ProcessShortcutsRunner.arguments(for: "Evening Focus"), ["run", "Evening Focus"])
+        XCTAssertEqual(try ProcessShortcutsRunner.arguments(for: "a'b\"c;$(d)`e`|f&g"), ["run", "a'b\"c;$(d)`e`|f&g"])
+        XCTAssertEqual(ProcessShortcutsRunner.tool.path, "/usr/bin/shortcuts")
+        for bad in ["", "-i", "--output-path=/tmp/x", "Focus\n", "Fo\u{0}cus", "Fo\u{202E}cus", String(repeating: "x", count: 129)] {
+            XCTAssertThrowsError(try ProcessShortcutsRunner.arguments(for: bad), bad.debugDescription)
+        }
+        XCTAssertNoThrow(try ShortcutName.validated(String(repeating: "x", count: 128)))
+    }
+
     func testRestoreRunsEveryAdapter() throws {
         let dir = try makeTempDirectory()
         let original = try writePNG(named: "o.png", in: dir)

@@ -1,4 +1,5 @@
 import Foundation
+import HalflitHooks
 import XCTest
 @testable import HalflitApp
 @testable import SchedulerCore

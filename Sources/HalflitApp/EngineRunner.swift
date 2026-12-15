@@ -177,17 +177,29 @@ struct AppliedFeature: Hashable, Sendable {
 
     /// The user paused or resumed the schedule from the popover.
     func setPaused(_ paused: Bool) {
+        if paused { pause(.indefinitely) } else { resume() }
+    }
+
+    /// Pauses for `length` (from the popover, the CLI, a URL or an intent). Returns false when there
+    /// was nothing to pause, for example "until the next switch" with no switch coming.
+    @discardableResult
+    func pause(_ length: PauseLength) -> Bool {
         var controls = controls()
-        if paused {
-            let now = now()
-            let timeZone = timeZone()
-            let desired = config.schedule.desiredState(now: now, timeZone: timeZone, holds: controls.holds(at: now))
-            controls.pause(.indefinitely, now: now, timeZone: timeZone, state: desired)
-        } else {
-            controls.resume()
-        }
+        let now = now()
+        let timeZone = timeZone()
+        let desired = config.schedule.desiredState(now: now, timeZone: timeZone, holds: controls.holds(at: now))
+        let added = controls.pause(length, now: now, timeZone: timeZone, state: desired)
         store(controls)
-        log.info("\(paused ? "Paused" : "Resumed", privacy: .public)")
+        log.info("Paused: \(added, privacy: .public)")
+        evaluate(.user)
+        return added
+    }
+
+    func resume() {
+        var controls = controls()
+        controls.resume()
+        store(controls)
+        log.info("Resumed")
         evaluate(.user)
     }
 
@@ -338,7 +350,8 @@ struct AppliedFeature: Hashable, Sendable {
             }
         }
         platform = SceneApplier(appearance: appearance, wallpaper: wallpaper,
-                                devThemes: [terminal, ITerm2ThemeAdapter(), xcode] + editors)
+                                devThemes: [terminal, ITerm2ThemeAdapter(), xcode] + editors,
+                                shortcuts: ProcessShortcutsRunner())
         privateFeatures = PrivateFeatureApplier(disabled: disabledPrivateFeatures)
     }
 
