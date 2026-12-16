@@ -4,7 +4,7 @@ The day is one flat field: yellow when light, ink when dark. You drag the edge b
 
 This replaces the earlier Liquid Glass direction. The approved design sources are in `docs/design/`: `HANDOFF.md` is the brief, and each `.dc.html` file is the exact source for one screen. `docs/SPEC.md` still governs behavior.
 
-Until the later build steps land, the Schedule window still draws with the older Liquid Glass components (`Glass.swift` and the older `Theme` tokens). Those stay only so the window keeps building; new work follows this file.
+The popover, the window's frame and its Schedule section follow this file. Until the later build steps land, the Looks, Hold and Settings sections still draw with the older Liquid Glass components (`Glass.swift` and the older `Theme` tokens). Those stay only so the sections keep working; new work follows this file.
 
 ## Principles
 1. **The edge is the control.** The day field shows the day from midnight to midnight. The sun fill runs from the Light rule to the Dark rule, and dragging either edge moves that rule, snapping to 5 minutes. Left and right arrow keys move a focused edge 5 minutes. Moving a solar rule changes its offset and keeps its anchor.

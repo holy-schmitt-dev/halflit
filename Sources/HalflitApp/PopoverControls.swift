@@ -314,7 +314,7 @@ extension AppModel {
     }
 
     /// Today's strip, with `preview`'s edge where it is being dragged.
-    private func dayStrip(previewing preview: EdgeDrag?) -> DayStripModel {
+    func dayStrip(previewing preview: EdgeDrag?) -> DayStripModel {
         let strip = dayStrip()
         guard let preview, let trigger = trigger(for: preview, in: strip) else { return strip }
         let rules = strip.rules.map { rule in
@@ -339,15 +339,20 @@ extension AppModel {
 
     /// Moves a day field edge to `fraction` of today, snapped to 5 minutes. Solar rules keep their
     /// anchor and change the offset.
-    func moveEdge(_ edge: FieldEdge, to fraction: Double) {
-        guard let trigger = trigger(for: EdgeDrag(id: edge.id, fraction: fraction), in: dayStrip()) else { return }
-        setTrigger(trigger, forRule: edge.id)
+    func moveEdge(_ edge: FieldEdge, to fraction: Double) { moveRule(edge.id, to: fraction) }
+
+    /// Moves any rule to `fraction` of today, the way `moveEdge` does.
+    func moveRule(_ id: UUID, to fraction: Double) {
+        guard let trigger = trigger(for: EdgeDrag(id: id, fraction: fraction), in: dayStrip()) else { return }
+        setTrigger(trigger, forRule: id)
     }
 
     /// Moves a day field edge by `minutes`.
-    func nudgeEdge(_ edge: FieldEdge, byMinutes minutes: Int) {
-        guard let rule = config.schedule.rules.first(where: { $0.id == edge.id }) else { return }
-        setTrigger(StripEdit.nudge(rule.trigger, byMinutes: minutes), forRule: edge.id)
+    func nudgeEdge(_ edge: FieldEdge, byMinutes minutes: Int) { nudgeRule(edge.id, byMinutes: minutes) }
+
+    func nudgeRule(_ id: UUID, byMinutes minutes: Int) {
+        guard let rule = config.schedule.rules.first(where: { $0.id == id }) else { return }
+        setTrigger(StripEdit.nudge(rule.trigger, byMinutes: minutes), forRule: id)
     }
 
     /// "Go dark anyway" / "Go light anyway": applies the held switch even though a guard signal is on.

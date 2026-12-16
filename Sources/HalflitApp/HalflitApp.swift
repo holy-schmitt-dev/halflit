@@ -54,6 +54,8 @@ struct HalflitApp: App {
         Window("Halflit Schedule", id: ScheduleWindow.id) {
             ScheduleWindow(model: delegate.model)
         }
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 1120, height: 980)
         .defaultLaunchBehavior(.suppressed)
     }
 }

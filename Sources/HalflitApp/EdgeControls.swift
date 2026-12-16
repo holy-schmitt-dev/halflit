@@ -97,18 +97,28 @@ struct DayFieldLayout: Hashable, Sendable {
     }
 }
 
-/// The y of the solar curve and the horizon, in the day field's 148 pt height.
+/// How tall a day field is, where its horizon sits and how thick its curve is.
+struct DayFieldSize: Hashable, Sendable {
+    let height: CGFloat
+    let horizon: CGFloat
+    let lineWidth: CGFloat
+
+    static let popover = DayFieldSize(height: 148, horizon: 62, lineWidth: 1.5)
+    static let window = DayFieldSize(height: 280, horizon: 110, lineWidth: 2)
+}
+
+/// The y of the solar curve on a day field.
 enum DayFieldGeometry {
-    static let height: CGFloat = 148
-    static let horizon: CGFloat = 62
+    static let height = DayFieldSize.popover.height
     /// The curve stays this far from the top and bottom.
     static let margin: CGFloat = 6
 
     /// Elevation 0 on the horizon, higher sun higher up, scaled so the day's highest and lowest sun
     /// fit the field.
-    static func y(elevation: Double, maxElevation: Double, minElevation: Double) -> CGFloat {
+    static func y(elevation: Double, maxElevation: Double, minElevation: Double, size: DayFieldSize = .popover) -> CGFloat {
+        let horizon = size.horizon
         let above = horizon - margin
-        let below = height - horizon - margin
+        let below = size.height - horizon - margin
         if elevation >= 0 {
             let top = max(maxElevation, 1)
             return horizon - CGFloat(min(elevation / top, 1)) * above
@@ -143,35 +153,17 @@ struct DayField: View {
     /// Moves an edge by minutes (arrow keys, VoiceOver).
     var nudge: ((FieldEdge, Int) -> Void)?
 
-    /// The edge last grabbed with the pointer and where it was then. The focus ring is for the keyboard,
-    /// so it stays hidden for this edge until a key is used.
-    @State private var grab: Grab?
-
-    private struct Grab {
-        let id: UUID
-        let fraction: Double
-        let start: CGPoint
-        var moved = false
-        var isDown = true
-    }
-
-    @FocusState private var focused: UUID?
-
-    private static let handleWidth: CGFloat = 44
     private static let space = "dayField"
 
     var body: some View {
         GeometryReader { geo in
             let width = geo.size.width
             ZStack(alignment: .topLeading) {
-                nightColor
                 if isFirstRun {
+                    nightColor
                     dashedLines(width: width)
                 } else {
-                    fills(width: width)
-                    curve(width: width)
-                    horizon(width: width)
-                    nowDot(width: width)
+                    DayFieldBackdrop(layout: layout, nightColor: nightColor, heldDue: heldDue)
                     ForEach(layout.edges) { edge in
                         labels(edge, width: width)
                         if edge.isAdjustable, move != nil || nudge != nil {
@@ -189,6 +181,70 @@ struct DayField: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Today's day field")
         .accessibilityValue(layout.accessibilitySummary)
+    }
+
+    private func handle(_ edge: FieldEdge, width: CGFloat) -> some View {
+        EdgeHandle(label: "\(edge.side.name) at \(edge.time), \(edge.anchor.lowercasedFirst)", fraction: edge.fraction,
+                   width: width, height: DayFieldGeometry.height, space: Self.space,
+                   drag: { drag?(edge, $0) }, move: { move?(edge, $0) }, nudge: { nudge?(edge, $0) }) { handleShape }
+    }
+
+    private var handleShape: some View {
+        RoundedRectangle(cornerRadius: 5, style: .continuous)
+            .fill(Edge.handle)
+            .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).stroke(Edge.handleOutline, lineWidth: 3))
+            .frame(width: 10, height: 36)
+    }
+
+    /// The light time sits left of its edge, the dark time right of its edge. Near an end of the day,
+    /// where it would be cut off, it moves to the other side.
+    @ViewBuilder private func labels(_ edge: FieldEdge, width: CGFloat) -> some View {
+        let x = CGFloat(edge.fraction) * width
+        let room: CGFloat = 12 + 60
+        let onLeft = edge.side == .light ? x >= room : x + room > width
+        let middle = Double((x + (onLeft ? -room / 2 : room / 2)) / width)
+        Text(edge.time)
+            .font(Edge.body(12, .medium))
+            .foregroundStyle(layout.isLit(at: middle) ? Edge.curveOverSun : Edge.fieldLabel)
+            .fixedSize()
+            .padding(.top, 12)
+            .frame(width: width, alignment: onLeft ? .trailing : .leading)
+            .offset(x: onLeft ? x - 12 - width : x + 12)
+            .accessibilityHidden(true)
+    }
+
+    private func dashedLines(width: CGFloat) -> some View {
+        Path { path in
+            for x in [108.0, 245.0] {
+                path.move(to: CGPoint(x: x / 360 * width, y: 0))
+                path.addLine(to: CGPoint(x: x / 360 * width, y: DayFieldGeometry.height))
+            }
+        }
+        .stroke(Edge.sun, style: StrokeStyle(lineWidth: 2, dash: [6, 7]))
+        .accessibilityHidden(true)
+    }
+}
+
+/// What every day field draws behind its edges: night, the sun fill, the held band, the solar curve,
+/// the horizon and a white dot at now.
+struct DayFieldBackdrop: View {
+    let layout: DayFieldLayout
+    let nightColor: Color
+    var heldDue: Double?
+    var size = DayFieldSize.popover
+
+    var body: some View {
+        GeometryReader { geo in
+            let width = geo.size.width
+            ZStack(alignment: .topLeading) {
+                nightColor
+                fills(width: width)
+                curve(width: width)
+                horizon(width: width)
+                nowDot(width: width)
+            }
+        }
+        .frame(height: size.height)
     }
 
     private var litRanges: [ClosedRange<Double>] { layout.litRanges }
@@ -216,7 +272,8 @@ struct DayField: View {
         let minE = samples.map(\.elevation).min() ?? -1
         for (index, sample) in samples.enumerated() {
             let point = CGPoint(x: CGFloat(sample.fraction) * width,
-                                y: DayFieldGeometry.y(elevation: sample.elevation, maxElevation: maxE, minElevation: minE))
+                                y: DayFieldGeometry.y(elevation: sample.elevation, maxElevation: maxE, minElevation: minE,
+                                                      size: size))
             if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
         }
         return path
@@ -225,8 +282,8 @@ struct DayField: View {
     private func curve(width: CGFloat) -> some View {
         let path = curvePath(width: width)
         return ZStack(alignment: .topLeading) {
-            path.stroke(Edge.curveOverNight, lineWidth: 1.5)
-            path.stroke(Edge.curveOverSun, lineWidth: 1.5)
+            path.stroke(Edge.curveOverNight, lineWidth: size.lineWidth)
+            path.stroke(Edge.curveOverSun, lineWidth: size.lineWidth)
                 .mask(alignment: .topLeading) {
                     ZStack(alignment: .topLeading) {
                         ForEach(Array(litRanges.enumerated()), id: \.offset) { _, range in
@@ -242,8 +299,8 @@ struct DayField: View {
 
     private func horizon(width: CGFloat) -> some View {
         Path { path in
-            path.move(to: CGPoint(x: 0, y: DayFieldGeometry.horizon))
-            path.addLine(to: CGPoint(x: width, y: DayFieldGeometry.horizon))
+            path.move(to: CGPoint(x: 0, y: size.horizon))
+            path.addLine(to: CGPoint(x: width, y: size.horizon))
         }
         .stroke(Edge.curveOverNight, style: StrokeStyle(lineWidth: 1, dash: [1, 5]))
         .accessibilityHidden(true)
@@ -253,11 +310,11 @@ struct DayField: View {
         let samples = layout.elevations
         let y: CGFloat
         if samples.isEmpty {
-            y = DayFieldGeometry.horizon
+            y = size.horizon
         } else {
             let elevation = interpolatedElevation(at: layout.nowFraction)
             y = DayFieldGeometry.y(elevation: elevation, maxElevation: samples.map(\.elevation).max() ?? 1,
-                                   minElevation: samples.map(\.elevation).min() ?? -1)
+                                   minElevation: samples.map(\.elevation).min() ?? -1, size: size)
         }
         return Circle().fill(Edge.handle)
             .overlay(Circle().strokeBorder(Edge.handleOutline, lineWidth: 3))
@@ -274,84 +331,118 @@ struct DayField: View {
         let span = b.fraction - a.fraction
         return span > 0 ? a.elevation + (b.elevation - a.elevation) * (fraction - a.fraction) / span : a.elevation
     }
+}
 
-    private var handleShape: some View {
-        RoundedRectangle(cornerRadius: 5, style: .continuous)
-            .fill(Edge.handle)
-            .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).stroke(Edge.handleOutline, lineWidth: 3))
-            .frame(width: 10, height: 36)
+/// A grip on a day field, in a 44 pt wide hit area as tall as the field. Drag it, or focus it and use
+/// the left and right arrow keys.
+struct EdgeHandle<Grip: View>: View {
+    /// What VoiceOver reads: "Dark at 4:00 PM, 20 min before sunset".
+    let label: String
+    let fraction: Double
+    /// The field's size and coordinate space.
+    let width: CGFloat
+    let height: CGFloat
+    let space: String
+    /// Called on mouse down, before any movement.
+    var press: () -> Void = {}
+    /// Reports the fraction while dragging; `move` reports the last one on release.
+    let drag: (Double) -> Void
+    let move: (Double) -> Void
+    /// Moves by minutes (arrow keys, VoiceOver).
+    let nudge: (Int) -> Void
+    @ViewBuilder let grip: Grip
+
+    /// The last grab with the pointer. The focus ring is for the keyboard, so it stays hidden after a
+    /// grab until a key is used.
+    @State private var grab: Grab?
+    @FocusState private var focused: Bool
+
+    private struct Grab {
+        let fraction: Double
+        let start: CGPoint
+        var moved = false
+        var isDown = true
     }
 
-    /// The light time sits left of its edge, the dark time right of its edge. Near an end of the day,
-    /// where it would be cut off, it moves to the other side.
-    @ViewBuilder private func labels(_ edge: FieldEdge, width: CGFloat) -> some View {
-        let x = CGFloat(edge.fraction) * width
-        let room: CGFloat = 12 + 60
-        let onLeft = edge.side == .light ? x >= room : x + room > width
-        let middle = Double((x + (onLeft ? -room / 2 : room / 2)) / width)
-        Text(edge.time)
-            .font(Edge.body(12, .medium))
-            .foregroundStyle(layout.isLit(at: middle) ? Edge.curveOverSun : Edge.fieldLabel)
-            .fixedSize()
-            .padding(.top, 12)
-            .frame(width: width, alignment: onLeft ? .trailing : .leading)
-            .offset(x: onLeft ? x - 12 - width : x + 12)
-            .accessibilityHidden(true)
-    }
-
-    /// Where a drag puts the grabbed edge: it moves as far as the pointer does, so grabbing the handle
-    /// off center does not make it jump.
-    private func dragged(_ value: DragGesture.Value, width: CGFloat) -> Double {
-        (grab?.fraction ?? 0) + Double(value.translation.width / width)
-    }
-
-    private func handle(_ edge: FieldEdge, width: CGFloat) -> some View {
-        let label = "\(edge.side.name) at \(edge.time), \(edge.anchor.lowercasedFirst)"
+    var body: some View {
         // Not a Button: its own press handling would keep the drag from reporting until release.
-        return handleShape
-            .frame(width: Self.handleWidth, height: DayFieldGeometry.height)
+        grip
+            .frame(width: Edge.minHit, height: height)
             .contentShape(Rectangle())
-            .edgeFocusRing(focused == edge.id && grab?.id != edge.id, radius: 6)
+            .edgeFocusRing(focused && grab == nil, radius: 6)
             .focusable()
-            .focused($focused, equals: edge.id)
+            .focused($focused)
             .focusEffectDisabled()
-            .onKeyPress(.leftArrow) { grab = nil; nudge?(edge, -StripEdit.snapMinutes); return .handled }
-            .onKeyPress(.rightArrow) { grab = nil; nudge?(edge, StripEdit.snapMinutes); return .handled }
-            .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space))
+            .onKeyPress(.leftArrow) { grab = nil; nudge(-StripEdit.snapMinutes); return .handled }
+            .onKeyPress(.rightArrow) { grab = nil; nudge(StripEdit.snapMinutes); return .handled }
+            .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named(space))
                 .onChanged { value in
                     if grab?.isDown != true || grab?.start != value.startLocation {
-                        grab = Grab(id: edge.id, fraction: edge.fraction, start: value.startLocation)
+                        grab = Grab(fraction: fraction, start: value.startLocation)
+                        press()
                     }
                     if value.translation.width != 0 { grab?.moved = true }
-                    if grab?.moved == true { drag?(edge, dragged(value, width: width)) }
+                    if grab?.moved == true { drag(dragged(value)) }
                 }
                 .onEnded { value in
                     // A click that never moved changes nothing.
-                    if grab?.moved == true { move?(edge, dragged(value, width: width)) }
+                    if grab?.moved == true { move(dragged(value)) }
                     grab?.isDown = false
                 })
-            .onChange(of: focused) { if focused != grab?.id { grab = nil } }
-            .position(x: CGFloat(edge.fraction) * width, y: DayFieldGeometry.height / 2)
+            // The first grab works on a window that is not in front, as the buttons beside it do.
+            .allowsWindowActivationEvents(true)
+            .onChange(of: focused) { if !focused, grab?.isDown != true { grab = nil } }
+            .position(x: CGFloat(fraction) * width, y: height / 2)
             .accessibilityLabel(label)
             .accessibilityHint("Use the left and right arrow keys to move it.")
             .accessibilityAdjustableAction { direction in
                 switch direction {
-                case .increment: nudge?(edge, StripEdit.snapMinutes)
-                case .decrement: nudge?(edge, -StripEdit.snapMinutes)
+                case .increment: nudge(StripEdit.snapMinutes)
+                case .decrement: nudge(-StripEdit.snapMinutes)
                 @unknown default: break
                 }
             }
     }
 
-    private func dashedLines(width: CGFloat) -> some View {
-        Path { path in
-            for x in [108.0, 245.0] {
-                path.move(to: CGPoint(x: x / 360 * width, y: 0))
-                path.addLine(to: CGPoint(x: x / 360 * width, y: DayFieldGeometry.height))
-            }
+    /// Where a drag puts the edge: it moves as far as the pointer does, so grabbing the handle off
+    /// center does not make it jump.
+    private func dragged(_ value: DragGesture.Value) -> Double {
+        (grab?.fraction ?? fraction) + Double(value.translation.width / width)
+    }
+}
+
+/// Lays views out in rows, starting a new row when one is full.
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 20
+    var lineSpacing: CGFloat = 4
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let frames = frames(width: proposal.width ?? .infinity, subviews: subviews)
+        return CGSize(width: frames.map(\.maxX).max() ?? 0, height: frames.map(\.maxY).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (subview, frame) in zip(subviews, frames(width: bounds.width, subviews: subviews)) {
+            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: .unspecified)
         }
-        .stroke(Edge.sun, style: StrokeStyle(lineWidth: 2, dash: [6, 7]))
-        .accessibilityHidden(true)
+    }
+
+    private func frames(width: CGFloat, subviews: Subviews) -> [CGRect] {
+        var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0
+        return subviews.map { subview in
+            let size = subview.sizeThatFits(.unspecified)
+            // Half a point of slack, so rounding does not wrap a row that fits.
+            if x > 0, x + size.width > width + 0.5 {
+                x = 0
+                y += rowHeight + lineSpacing
+                rowHeight = 0
+            }
+            defer {
+                x += size.width + spacing
+                rowHeight = max(rowHeight, size.height)
+            }
+            return CGRect(origin: CGPoint(x: x, y: y), size: size)
+        }
     }
 }
 
@@ -547,7 +638,7 @@ struct WordPicker<Option: Hashable & Identifiable>: View {
     @FocusState private var focused: Option?
 
     var body: some View {
-        HStack(spacing: 20) {
+        FlowLayout {
             ForEach(options) { option in
                 let on = option == selection
                 Button { selection = option } label: {
@@ -606,10 +697,12 @@ struct PillButtonStyle: ButtonStyle {
 
 /// A plain text button, semibold, at least 44 pt tall.
 struct PlainEdgeButtonStyle: ButtonStyle {
+    var color = Edge.text
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(Edge.body(14, .semibold))
-            .foregroundStyle(Edge.text)
+            .foregroundStyle(color)
             .frame(minHeight: Edge.minHit)
             .contentShape(Rectangle())
             .opacity(configuration.isPressed ? 0.7 : 1)

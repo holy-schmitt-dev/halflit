@@ -3,105 +3,124 @@ import HalflitHooks
 import SchedulerCore
 import SwiftUI
 
-/// The Schedule window (docs/SPEC.md 4.1): the Day Strip editor and the settings, in a sidebar of
-/// sections. Panes are glass tinted with the sky at this moment.
+/// The Schedule window (docs/SPEC.md 4.1): a row of section names beside the window buttons, and one
+/// section below it. Schedule uses the design in docs/DESIGN.md; the other sections still show their
+/// older panes until their own redesign.
 struct ScheduleWindow: View {
     static let id = "schedule"
 
     enum Section: String, CaseIterable, Identifiable {
         case schedule = "Schedule"
-        case scenes = "Scenes"
-        case features = "Displays and features"
-        case devThemes = "Dev themes"
-        case automation = "Automation"
-        case general = "General"
-        case privacy = "Privacy"
+        case looks = "Looks"
+        case hold = "Hold"
+        case settings = "Settings"
 
         var id: String { rawValue }
-
-        var symbol: String {
-            switch self {
-            case .schedule: "sun.horizon"
-            case .scenes: "circle.lefthalf.filled"
-            case .features: "display"
-            case .devThemes: "chevron.left.forwardslash.chevron.right"
-            case .automation: "hand.raised"
-            case .general: "gearshape"
-            case .privacy: "lock"
-            }
-        }
     }
 
     let model: AppModel
-    @State private var section: Section? = .schedule
+    @State var section = Section.schedule
+    @FocusState private var focused: Section?
+    @Environment(\.edgeColors) private var colors
+
+    /// Two columns of rules and editor need this much.
+    private static let wideWidth: CGFloat = 980
 
     var body: some View {
-        NavigationSplitView {
-            List(Section.allCases, selection: $section) { item in
-                Label(item.rawValue, systemImage: item.symbol)
-                    .tag(item)
-                    .accessibilityLabel(item.rawValue)
-            }
-            .navigationSplitViewColumnWidth(min: 190, ideal: 210)
-        } detail: {
-            TimelineView(.everyMinute) { _ in
-                let strip = model.dayStrip()
-                ScrollView {
-                    VStack(alignment: .leading, spacing: Theme.Space.l) {
-                        Text((section ?? .schedule).rawValue)
-                            .font(Theme.title)
-                            .accessibilityAddTraits(.isHeader)
-                        detail(section ?? .schedule, strip: strip, sky: strip.sky(at: strip.nowFraction))
+        GeometryReader { geo in
+            VStack(alignment: .leading, spacing: 0) {
+                navigation(titleBar: geo.safeAreaInsets.top)
+                TimelineView(.everyMinute) { _ in
+                    ScrollView {
+                        if section == .schedule {
+                            EdgeScheduleSection(model: model, isWide: geo.size.width >= Self.wideWidth)
+                        } else {
+                            older
+                        }
                     }
-                    .padding(Theme.Space.xl)
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
+            }
+            .ignoresSafeArea(edges: .top)
+        }
+        .font(Edge.body(Edge.windowBody))
+        .foregroundStyle(Edge.text)
+        .background(Edge.background)
+        .frame(minWidth: 720, minHeight: 520)
+        .onAppear { model.scheduleWindowOpened() }
+        .onDisappear {
+            model.clearOutcome()
+            model.scheduleWindowClosed()
+        }
+    }
+
+    /// The section names, level with the window buttons when they sit in a title bar.
+    private func navigation(titleBar: CGFloat) -> some View {
+        HStack(spacing: 28) {
+            ForEach(Section.allCases) { item in
+                let on = item == section
+                Button { section = item } label: {
+                    Text(item.rawValue)
+                        .font(Edge.body(Edge.windowBody, on ? .semibold : .medium))
+                        .foregroundStyle(on ? colors.accent : Edge.text)
+                        .frame(height: max(titleBar, 28))
+                        .frame(minHeight: Edge.minHit, alignment: .top)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .focused($focused, equals: item)
+                .focusEffectDisabled()
+                .edgeFocusRing(focused == item)
+                .accessibilityAddTraits(on ? [.isSelected] : [])
+            }
+            Spacer(minLength: 0)
+        }
+        // Clear of the window buttons.
+        .padding(.leading, 96)
+        .background { Color.clear.contentShape(Rectangle()).gesture(WindowDragGesture()) }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Sections")
+    }
+
+    @ViewBuilder private var older: some View {
+        let strip = model.dayStrip()
+        let sky = strip.sky(at: strip.nowFraction)
+        VStack(alignment: .leading, spacing: Theme.Space.l) {
+            Text(section.rawValue)
+                .font(Edge.display(Edge.windowTitle))
+                .tracking(Edge.displayTracking(Edge.windowTitle))
+                .accessibilityAddTraits(.isHeader)
+            switch section {
+            case .schedule: EmptyView()
+            case .looks:
+                ScenesSection(model: model, sky: sky)
+                DevThemesSection(model: model, sky: sky)
+            case .hold:
+                AutomationSection(model: model, sky: sky)
+            case .settings:
+                LocationPane(model: model, sky: sky)
+                FeaturesSection(model: model, sky: sky)
+                GeneralSection(model: model, sky: sky)
+                PrivacySection(sky: sky)
             }
         }
         .font(Theme.body)
-        .frame(minWidth: 720, minHeight: 520)
-        .onAppear { model.scheduleWindowOpened() }
-        .onDisappear { model.scheduleWindowClosed() }
-    }
-
-    @ViewBuilder private func detail(_ section: Section, strip: DayStripModel, sky: SRGBColor?) -> some View {
-        switch section {
-        case .schedule: ScheduleSection(model: model, strip: strip, sky: sky)
-        case .scenes: ScenesSection(model: model, sky: sky)
-        case .features: FeaturesSection(model: model, sky: sky)
-        case .devThemes: DevThemesSection(model: model, sky: sky)
-        case .automation: AutomationSection(model: model, sky: sky)
-        case .general: GeneralSection(model: model, sky: sky)
-        case .privacy: PrivacySection(sky: sky)
-        }
+        .padding(EdgeInsets(top: 12, leading: 32, bottom: 32, trailing: 32))
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
-/// A titled glass pane, with an optional control at the right of its title.
-private struct Pane<Accessory: View, Content: View>: View {
+/// A titled glass pane.
+private struct Pane<Content: View>: View {
     let title: String?
     let sky: SRGBColor?
-    let accessory: Accessory
-    let content: Content
-
-    init(title: String?, sky: SRGBColor?, @ViewBuilder accessory: () -> Accessory,
-         @ViewBuilder content: () -> Content) {
-        self.title = title
-        self.sky = sky
-        self.accessory = accessory()
-        self.content = content()
-    }
+    @ViewBuilder let content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             if let title {
-                HStack(spacing: Theme.Space.s) {
-                    Text(title)
-                        .font(Theme.label)
-                        .accessibilityAddTraits(.isHeader)
-                    Spacer()
-                    accessory
-                }
+                Text(title)
+                    .font(Theme.label)
+                    .accessibilityAddTraits(.isHeader)
             }
             content
         }
@@ -111,106 +130,7 @@ private struct Pane<Accessory: View, Content: View>: View {
     }
 }
 
-extension Pane where Accessory == EmptyView {
-    init(title: String?, sky: SRGBColor?, @ViewBuilder content: () -> Content) {
-        self.init(title: title, sky: sky, accessory: { EmptyView() }, content: content)
-    }
-}
-
-// MARK: - Schedule
-
-private struct ScheduleSection: View {
-    let model: AppModel
-    let strip: DayStripModel
-    let sky: SRGBColor?
-
-    /// The rule in the editor sheet.
-    @State private var editing: RuleDraft?
-
-    var body: some View {
-        if !model.hasRules { FirstRunCard { model.addStarterRules() } }
-        if let outcome = model.outcome { OutcomeView(outcome: outcome) { model.perform($0) } }
-        Pane(title: "Today", sky: sky) {
-            DayStrip(strip: strip) { id, trigger in model.setTrigger(trigger, forRule: id) }
-                .help("Drag a rule, or select it and press the Left or Right Arrow key, to move it by 5 minutes. Hover over the sky to preview the schedule at that time; nothing changes until a rule's time comes.")
-            Text("Drag a rule to move it. Hover to preview.")
-                .quietText(Theme.caption)
-        }
-        Pane(title: "Rules", sky: sky, accessory: {
-            Button("Add Rule…", systemImage: "plus") { editing = RuleDraft(newWith: newRuleScene) }
-                .buttonStyle(.glass)
-                .accessibilityLabel("Add a rule")
-        }) {
-            if model.config.schedule.rules.isEmpty {
-                Text("No rules yet. Nothing changes until you add one.")
-                    .quietText()
-            } else {
-                ForEach(model.config.schedule.rules) { rule in
-                    RuleRow(rule: rule,
-                            setEnabled: { model.setRuleEnabled($0, forRule: rule.id) },
-                            edit: { editing = RuleDraft(rule: rule) },
-                            delete: { model.deleteRule(id: rule.id) })
-                }
-            }
-        }
-        .sheet(item: $editing) { draft in
-            RuleEditor(draft: draft,
-                       sceneChoices: RuleDraft.sceneChoices(quickScenes: model.config.quickScenes, current: draft.scene),
-                       save: { model.saveRule($0) },
-                       delete: draft.isNew ? nil : { model.deleteRule(id: draft.id) })
-        }
-        LocationPane(model: model, sky: sky)
-    }
-
-    /// New rules start with Dark, or the first quick scene when there is no Dark.
-    private var newRuleScene: SchedulerCore.Scene {
-        let dark = SchedulerCore.Scene(appearance: .dark)
-        let scenes = model.config.quickScenes.map(\.scene).filter { !$0.isEmpty }
-        return scenes.first { $0 == dark } ?? scenes.first ?? dark
-    }
-}
-
-/// One rule: what it switches to, when, on which days, an on/off switch and Edit.
-private struct RuleRow: View {
-    let rule: Rule
-    let setEnabled: (Bool) -> Void
-    let edit: () -> Void
-    let delete: () -> Void
-
-    var body: some View {
-        let title = StatusText.summary(rule.scene)
-        let when = RuleDraft.whenText(rule)
-        HStack(spacing: Theme.Space.m) {
-            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                Text(title).font(Theme.label)
-                Text(when).quietText().monospacedDigit()
-            }
-            .opacity(rule.isEnabled ? 1 : 0.6)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(title), \(when)")
-            Spacer()
-            Button("Edit…", action: edit)
-                .buttonStyle(.glass)
-                .accessibilityLabel("Edit the \(title) rule")
-            Toggle("On", isOn: Binding(get: { rule.isEnabled }, set: { setEnabled($0) }))
-                .toggleStyle(.switch)
-                .tint(Theme.accent)
-                .labelsHidden()
-                .accessibilityLabel("\(title) rule, \(when)")
-                .accessibilityValue(rule.isEnabled ? "On" : "Off")
-        }
-        .padding(.vertical, Theme.Space.s)
-        .padding(.horizontal, Theme.Space.m)
-        .glassSurface(.pane, radius: Theme.Radius.row)
-        .contextMenu {
-            Button("Edit…", action: edit)
-            Button(rule.isEnabled ? "Turn Off" : "Turn On") { setEnabled(!rule.isEnabled) }
-            Divider()
-            Button("Delete", role: .destructive, action: delete)
-        }
-        .accessibilityAction(named: "Delete") { delete() }
-    }
-}
+// MARK: - Location
 
 private struct LocationPane: View {
     let model: AppModel

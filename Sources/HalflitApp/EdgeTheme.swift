@@ -52,6 +52,8 @@ extension SRGBColor {
     static let fieldLabel = Theme.color(fieldLabelRGB)
     static let handle = Theme.color(handleRGB)
     static let handleOutline = Theme.color(handleOutlineRGB)
+    /// The grip of a rule that is not selected, in the window.
+    static let handleResting = Theme.color(.hex(0xC3CAE0))
     static let heldStripe = Theme.color(heldStripeRGB)
     static let focus = Theme.color(focusRGB)
 
@@ -70,6 +72,10 @@ extension SRGBColor {
         let p = EdgePalette.current(scheme)
         return Theme.color(p.divider.mixed(with: p.text, 0.5))
     }
+
+    /// Links, the current section and outlines of filled discs: sun on a dark background. Sun is too
+    /// light to read on the light one, so there it is the text color.
+    static func accentRGB(_ scheme: ColorScheme) -> SRGBColor { scheme == .dark ? sunRGB : EdgePalette.light.text }
 
     private static func dynamic(_ key: KeyPath<EdgePalette, SRGBColor>) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
@@ -119,6 +125,21 @@ extension SRGBColor {
     /// happen at once.
     static func motion(reduceMotion: Bool) -> Animation? {
         reduceMotion ? nil : .timingCurve(0.22, 0.8, 0.2, 1, duration: 0.5)
+    }
+}
+
+/// The colors that depend on the appearance and on Increase Contrast.
+@MainActor struct EdgeColors {
+    let secondary: Color
+    let divider: Color
+    let accent: Color
+}
+
+extension EnvironmentValues {
+    @MainActor var edgeColors: EdgeColors {
+        EdgeColors(secondary: Edge.secondaryText(contrast: colorSchemeContrast, scheme: colorScheme),
+                   divider: Edge.divider(contrast: colorSchemeContrast, scheme: colorScheme),
+                   accent: Theme.color(Edge.accentRGB(colorScheme)))
     }
 }
 

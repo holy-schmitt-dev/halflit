@@ -255,6 +255,89 @@ import XCTest
         XCTAssertEqual(model.heldActionTitle, "Go dark anyway")
     }
 
+    // MARK: Schedule window
+
+    /// Light 7:00 AM, Dark 4:00 PM, and two rules close together in the evening.
+    private func busyRules() -> [Rule] {
+        rules() + [
+            Rule(id: UUID(), trigger: .fixed(time: LocalTime(hour: 21, minute: 0)), scene: Scene(nightShift: .on(warmth: 0.6))),
+            Rule(id: UUID(), trigger: .fixed(time: LocalTime(hour: 22, minute: 30)), scene: Scene(displayBrightness: 40))
+        ]
+    }
+
+    func testScheduleMarksDoNotOverlapAndStayInTheField() {
+        let strip = DayStripModel(rules: busyRules(), location: chicagoCoord, timeZone: chicago,
+                                  now: chicagoTime(2026, 12, 15, 12, 0))
+        for width in [720, 1120, 1600] as [CGFloat] {
+            let marks = ScheduleMark.marks(strip: strip, width: width)
+            XCTAssertEqual(marks.count, 4)
+            let boxes = marks.map { mark -> CGRect in
+                let x = CGFloat(mark.fraction) * width
+                let left = mark.labelOnLeft ? x - ScheduleMark.labelGap - mark.labelWidth : x + ScheduleMark.labelGap
+                return CGRect(x: left, y: mark.top, width: mark.labelWidth, height: 40)
+            }
+            for (index, box) in boxes.enumerated() {
+                XCTAssertGreaterThanOrEqual(box.minX, 0, "\(marks[index].title) at \(width)")
+                XCTAssertLessThanOrEqual(box.maxX, width, "\(marks[index].title) at \(width)")
+                for other in boxes[(index + 1)...] { XCTAssertFalse(box.intersects(other), "\(marks[index].title) at \(width)") }
+            }
+        }
+    }
+
+    func testANewRuleStartsOffAndSwitchesNothing() throws {
+        let model = try makeModel(rules: rules())
+        let before = model.popoverHeadline
+        let id = try XCTUnwrap(model.addDraftRule())
+        let rule = try XCTUnwrap(model.config.schedule.rules.first { $0.id == id })
+        XCTAssertFalse(rule.isEnabled)
+        XCTAssertEqual(model.popoverHeadline, before)
+        XCTAssertEqual(model.timeToday(of: rule), LocalTime(hour: 9, minute: 0), "shown even though it is off")
+        XCTAssertNil(model.dayStrip().chip(for: rule), "an off rule has no mark")
+    }
+
+    func testUpdatingARule() throws {
+        let model = try makeModel(rules: rules())
+        var rule = try XCTUnwrap(model.config.schedule.rules.first { $0.id == morningID })
+        rule.days = .weekdays
+        XCTAssertTrue(model.updateRule(rule))
+        XCTAssertEqual(model.config.schedule.rules.first { $0.id == morningID }, rule)
+
+        rule.days = []
+        XCTAssertFalse(model.updateRule(rule), "a rule needs a day")
+        XCTAssertEqual(model.config.schedule.rules.first { $0.id == morningID }?.days, .weekdays)
+        XCTAssertFalse(model.updateRule(Rule(id: UUID(), trigger: rule.trigger, scene: rule.scene)), "unknown rule")
+        XCTAssertEqual(model.config.schedule.rules.count, 2)
+    }
+
+    func testDraggingAnyRulePreviewsWithoutSaving() throws {
+        let all = busyRules()
+        let model = try makeModel(rules: all)
+        let drag = EdgeDrag(id: all[2].id, fraction: 20.0 / 24)
+        XCTAssertEqual(model.dayStrip(previewing: drag).chips.first { $0.id == drag.id }?.time, "8:00 PM")
+        XCTAssertEqual(model.config.schedule.rules, all, "the preview saves nothing")
+        model.moveRule(drag.id, to: drag.fraction)
+        XCTAssertEqual(model.config.schedule.rules[2].trigger, .fixed(time: LocalTime(hour: 20, minute: 0)))
+        model.nudgeRule(drag.id, byMinutes: 5)
+        XCTAssertEqual(model.config.schedule.rules[2].trigger, .fixed(time: LocalTime(hour: 20, minute: 5)))
+    }
+
+    func testWindowHeaderFacts() throws {
+        let model = try makeModel(rules: rules())
+        // No city chosen: the time zone gives the sun times, and no place is named.
+        XCTAssertEqual(model.dayFacts.now, "Tuesday, 8:00 PM")
+        XCTAssertEqual(model.dayFacts.sun, "Sunrise 7:11 AM, sunset 4:20 PM")
+        var config = model.config
+        config.schedule.location.city = try XCTUnwrap(Cities.search("Chicago").first)
+        model.save(config)
+        XCTAssertEqual(model.dayFacts.now, "Tuesday, 8:00 PM in Chicago")
+        XCTAssertEqual(model.dayFacts.sun, "Sunrise 7:11 AM, sunset 4:20 PM")
+    }
+
+    func testAccentTextPassesAAInBothAppearances() {
+        XCTAssertGreaterThanOrEqual(Edge.accentRGB(.light).contrastRatio(with: EdgePalette.light.background), 4.5)
+        XCTAssertGreaterThanOrEqual(Edge.accentRGB(.dark).contrastRatio(with: EdgePalette.dark.background), 4.5)
+    }
+
     func testMenuBarMarks() {
         XCTAssertEqual(MenuBarMark(StatusText.glyph(appearance: .light, isPaused: false, isHeld: false)), .light)
         XCTAssertEqual(MenuBarMark(StatusText.glyph(appearance: .dark, isPaused: false, isHeld: false)), .dark)
