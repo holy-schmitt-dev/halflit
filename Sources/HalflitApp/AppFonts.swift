@@ -66,10 +66,26 @@ import SwiftUI
 
     // MARK: Fonts
 
+    /// The text style a size scales with, so the bundled fonts follow the system text size the way
+    /// the matching system font does. The design size stays the size at the default text size.
+    static func textStyle(for size: CGFloat) -> Font.TextStyle {
+        switch size {
+        case 34...: .largeTitle
+        case 26..<34: .title
+        case 20..<26: .title2
+        case 16..<20: .title3
+        case 14..<16: .body
+        case 12.5..<14: .callout
+        case 11.5..<12.5: .subheadline
+        case 10.5..<11.5: .footnote
+        default: .caption
+        }
+    }
+
     /// Space Grotesk SemiBold at `size`, with tabular figures.
     static func display(_ size: CGFloat) -> Font {
-        registered.contains(.display) ? .custom(Face.display.postScriptName, fixedSize: size).monospacedDigit()
-            : .system(size: size, weight: .semibold).monospacedDigit()
+        registered.contains(.display) ? .custom(Face.display.postScriptName, size: size, relativeTo: textStyle(for: size)).monospacedDigit()
+            : .system(textStyle(for: size), weight: .semibold).monospacedDigit()
     }
 
     /// The Geist face for a weight: 600 and heavier semibold, 500 medium, otherwise regular.
@@ -82,7 +98,7 @@ import SwiftUI
     /// Geist at `size` in `weight`, with tabular figures so every time lines up.
     static func text(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
         let face = face(for: weight)
-        return registered.contains(face) ? .custom(face.postScriptName, fixedSize: size).monospacedDigit()
-            : .system(size: size, weight: weight).monospacedDigit()
+        return registered.contains(face) ? .custom(face.postScriptName, size: size, relativeTo: textStyle(for: size)).monospacedDigit()
+            : .system(textStyle(for: size), weight: weight).monospacedDigit()
     }
 }

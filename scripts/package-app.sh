@@ -10,6 +10,7 @@
 #   Halflit.app/Contents/MacOS/HalflitApp           (CFBundleExecutable, the menu bar app)
 #   Halflit.app/Contents/MacOS/halflit              (the command line)
 #   Halflit.app/Contents/Resources/Halflit_HalflitApp.bundle  (the app's fonts)
+#   Halflit.app/Contents/Resources/LICENSES/ and THIRD_PARTY.md  (the font licenses and notices)
 #   Halflit.app/Contents/XPCServices/HalflitHelper.xpc/Contents/Info.plist
 #                                                   (from Packaging/HalflitHelper-Info.plist)
 #   Halflit.app/Contents/XPCServices/HalflitHelper.xpc/Contents/MacOS/HalflitHelper
@@ -95,6 +96,8 @@ printf 'APPL????' > "$CONTENTS/PkgInfo"
 cp "$BIN/HalflitApp" "$CONTENTS/MacOS/HalflitApp"
 cp "$BIN/halflit" "$CONTENTS/MacOS/halflit"
 cp -R "$BIN/$FONTS_BUNDLE" "$CONTENTS/Resources/$FONTS_BUNDLE"
+cp -R "$ROOT/LICENSES" "$CONTENTS/Resources/LICENSES"
+cp "$ROOT/THIRD_PARTY.md" "$CONTENTS/Resources/THIRD_PARTY.md"
 cp "$HELPER_PLIST_SRC" "$XPC/Contents/Info.plist"
 cp "$BIN/HalflitHelper" "$XPC/Contents/MacOS/HalflitHelper"
 chmod 755 "$CONTENTS/MacOS/HalflitApp" "$CONTENTS/MacOS/halflit" "$XPC/Contents/MacOS/HalflitHelper"
@@ -122,6 +125,10 @@ done
 for font in SpaceGrotesk-SemiBold Geist-Regular Geist-Medium Geist-SemiBold; do
     [[ -n "$(find "$CONTENTS/Resources/$FONTS_BUNDLE" -name "$font.ttf" -print)" ]] || fail "missing font $font.ttf"
 done
+for license in OFL-Geist.txt OFL-SpaceGrotesk.txt; do
+    [[ -f "$CONTENTS/Resources/LICENSES/$license" ]] || fail "missing license LICENSES/$license"
+done
+[[ -f "$CONTENTS/Resources/THIRD_PARTY.md" ]] || fail "missing THIRD_PARTY.md"
 plutil -lint "$CONTENTS/Info.plist" || fail "app Info.plist failed plutil -lint"
 plutil -lint "$XPC/Contents/Info.plist" || fail "helper Info.plist failed plutil -lint"
 

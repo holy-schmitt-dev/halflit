@@ -50,4 +50,24 @@ import XCTest
             XCTAssertEqual("\(error)", "Not authorized to send Apple events to System Events.")
         }
     }
+
+    func testTurningOffMacOSAutoWritesFalseAndReadsItBack() throws {
+        let defaults = FakeDefaults()
+        defaults.values[global] = ["AppleInterfaceStyleSwitchesAutomatically": true]
+        let adapter = SystemAppearanceAdapter(scripts: FakeScripts(), defaults: defaults)
+        XCTAssertTrue(adapter.macOSAutoIsOn())
+
+        try adapter.turnOffMacOSAuto()
+        XCTAssertEqual(defaults.values[global]?["AppleInterfaceStyleSwitchesAutomatically"] as? Bool, false)
+        XCTAssertFalse(adapter.macOSAutoIsOn())
+    }
+
+    func testTurningOffMacOSAutoThrowsWhenItStaysOn() {
+        let defaults = FakeDefaults()
+        defaults.values[global] = ["AppleInterfaceStyleSwitchesAutomatically": true]
+        defaults.dropWrites = true
+        let adapter = SystemAppearanceAdapter(scripts: FakeScripts(), defaults: defaults)
+        XCTAssertThrowsError(try adapter.turnOffMacOSAuto())
+        XCTAssertTrue(adapter.macOSAutoIsOn())
+    }
 }

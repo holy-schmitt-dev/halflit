@@ -41,6 +41,15 @@ struct AppliedFeature: Hashable, Sendable {
     func apply(_ scene: Scene, completion: @escaping @MainActor @Sendable ([AppliedFeature]) -> Void)
     /// What the adapters took over, to persist for a restore after relaunch.
     var originals: Originals { get }
+    /// Turns off macOS Appearance Auto because the user chose "Let Halflit take over". Throws when it
+    /// could not be turned off. Appliers that cannot change it throw by default.
+    func turnOffMacOSAuto() throws
+}
+
+extension SceneApplying {
+    func turnOffMacOSAuto() throws {
+        throw PlatformError("This build cannot turn off macOS Auto")
+    }
 }
 
 // MARK: - Engine
@@ -232,6 +241,27 @@ struct AppliedFeature: Hashable, Sendable {
         evaluate(.user)
     }
 
+    /// The user chose "Let Halflit take over" on the macOS Auto notice: turn Auto off, then apply what
+    /// the schedule (or the user's pick) calls for now. Returns why Auto could not be turned off, or nil.
+    func takeOverFromMacOSAuto() -> String? {
+        do {
+            try applier.turnOffMacOSAuto()
+        } catch {
+            log.error("Could not turn off macOS Auto: \(String(describing: error), privacy: .public)")
+            return "\(error)"
+        }
+        log.info("Turned off macOS Auto at the user's request")
+        // Apply again even when the last step already wanted this appearance: it was refused while Auto was on.
+        lastReports = lastReports.filter { $0.property != .appearance }
+        if var again = lastStep?.state.toApply {
+            // Appearance is always retried, as a pick does, so the result replaces the old Auto refusal.
+            if again.appearance == nil { again.appearance = lastStep?.state.scene.appearance }
+            apply(again)
+        }
+        evaluate(.user)
+        return nil
+    }
+
     /// The appearance the user picked or set by hand, while that lasts.
     func overrideAppearance(at date: Date) -> Appearance? {
         state.overrides.last { override in
@@ -379,6 +409,8 @@ struct AppliedFeature: Hashable, Sendable {
     func update(disabledPrivateFeatures: Set<String>) { privateFeatures.update(disabled: disabledPrivateFeatures) }
 
     func observe() -> Scene { Scene(appearance: try? appearance.current()) }
+
+    func turnOffMacOSAuto() throws { try appearance.turnOffMacOSAuto() }
 
     func apply(_ scene: Scene, completion: @escaping @MainActor @Sendable ([AppliedFeature]) -> Void) {
         let publicPart = scene.removing(PrivateFeatureApplier.properties)

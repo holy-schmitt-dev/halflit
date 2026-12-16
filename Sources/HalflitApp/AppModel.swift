@@ -91,10 +91,13 @@ enum SettingsFix: Hashable, Sendable {
 struct Notice: Hashable, Sendable {
     let text: String
     var fix: SettingsFix?
+    /// True for the macOS Auto notice, which offers "Let Halflit take over" before its settings fix.
+    var offersTakeover = false
 
-    init(_ text: String, fix: SettingsFix? = nil) {
+    init(_ text: String, fix: SettingsFix? = nil, offersTakeover: Bool = false) {
         self.text = text
         self.fix = fix
+        self.offersTakeover = offersTakeover
     }
 
     /// Why a feature did not apply, or nil when it applied or had nothing to do.
@@ -103,7 +106,7 @@ struct Notice: Hashable, Sendable {
         case .applied, .skipped:
             return nil
         case .unavailable(let reason) where reason == SceneApplier.macOSAutoReason:
-            self.init("\(report.name): \(reason)", fix: .appearance)
+            self.init("\(report.name): \(reason)", fix: .appearance, offersTakeover: true)
         case .failed(let reason) where reason == PlatformError.automationDenied.message:
             let text = report.property == .appearance
                 ? "macOS did not let Halflit control System Events, which switches light and dark mode. Allow it in System Settings > Privacy & Security > Automation."
@@ -399,7 +402,7 @@ struct ActionOutcome: Hashable, Sendable {
                                       timeZone: timeZone())
     }
 
-    /// The segment the Light / Dark / Auto control shows.
+    /// The segment the Light / Dark / Schedule control shows.
     var appearanceMode: AppearanceMode {
         _ = revision
         let setsAppearance = config.schedule.rules.contains { $0.isEnabled && $0.scene.appearance != nil }
@@ -408,7 +411,7 @@ struct ActionOutcome: Hashable, Sendable {
     }
 
     /// Light or Dark applies the quick scene of that name (or plain light or dark mode) until the next
-    /// switch. Auto drops the pick so the schedule decides again.
+    /// switch. Schedule drops the pick so the schedule decides again.
     func setAppearanceMode(_ mode: AppearanceMode) {
         switch mode {
         case .light, .dark:
@@ -434,6 +437,16 @@ struct ActionOutcome: Hashable, Sendable {
         begin(choice.done, properties: [])
         if !runner.pause(choice.length) {
             actionProblems.append(Notice("The schedule could not be paused: no switch is coming."))
+        }
+    }
+
+    /// The user chose "Let Halflit take over": turns off macOS Auto, then applies the current schedule.
+    /// Only ever called from that button, never on its own.
+    func takeOverFromMacOSAuto() {
+        begin("Halflit took over from macOS Auto and applied your schedule.", properties: nil)
+        if let why = runner.takeOverFromMacOSAuto() {
+            actionProblems.append(Notice("Halflit could not turn off macOS Auto: \(why) Choose Light or Dark in System Settings > Appearance instead.",
+                                         fix: .appearance))
         }
     }
 

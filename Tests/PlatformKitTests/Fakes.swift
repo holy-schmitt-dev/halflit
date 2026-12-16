@@ -32,6 +32,12 @@ import XCTest
         if dropWrites { return }
         values[domain, default: [:]][key] = value
     }
+
+    func setBool(_ value: Bool?, forKey key: String, domain: String) throws {
+        writes += 1
+        if dropWrites { return }
+        values[domain, default: [:]][key] = value
+    }
 }
 
 @MainActor final class FakeApps: AppEnvironment {
@@ -70,6 +76,8 @@ import XCTest
         value = appearance
     }
     func macOSAutoIsOn() -> Bool { auto }
+    var takeoverCalls = 0
+    func turnOffMacOSAuto() throws { takeoverCalls += 1; auto = false }
 }
 
 @MainActor final class FakeTheme: DevThemeAdapter {

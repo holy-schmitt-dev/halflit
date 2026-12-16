@@ -475,7 +475,7 @@ extension String {
 
 // MARK: - Phase buttons
 
-/// Light / Auto / Dark as discs: a full sun disc, a half-lit disc, a night disc. The selected one gets
+/// Light / Schedule / Dark as discs: a full sun disc, a half-lit disc, a night disc. The selected one gets
 /// an outer ring and a heavier label.
 struct PhaseButtons: View {
     let selection: AppearanceMode

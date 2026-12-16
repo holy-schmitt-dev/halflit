@@ -37,7 +37,7 @@ Each `.dc.html` file here is the exact source for one screen. Read it for layout
 
 - **Day field:** x is the time of day, 0 to 24 h. The sun fill runs from the Light rule to the Dark rule, with the solar elevation curve over it and a white dot at now. The HTML approximates the curve with a cosine; use the real `SchedulerCore` solar math.
 - **Edge handle:** drag to move a rule, snapping to 5 minutes. Left and right arrow keys move it 5 minutes. Moving a solar rule changes its offset and keeps its anchor.
-- **Phase buttons:** Light is a full sun disc, Auto a half-lit disc, Dark a night disc. The selected one gets an outer ring and a heavier label.
+- **Phase buttons:** Light is a full sun disc, Schedule a half-lit disc, Dark a night disc. The selected one gets an outer ring and a heavier label.
 - **Disc toggle:** filled is on, outline is off. Expose it to accessibility as a toggle.
 - **Bar slider:** 20 rising bars in 5% steps, adjustable by keyboard and VoiceOver.
 - **Word picker:** plain words; the selected one is heavier with a 3 pt underline.

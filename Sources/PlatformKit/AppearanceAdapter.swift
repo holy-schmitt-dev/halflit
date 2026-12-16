@@ -9,6 +9,9 @@ import SchedulerCore
     /// True when System Settings > Appearance is on Auto, so macOS switches by itself at sunrise and
     /// sunset. Halflit warns instead of fighting it (docs/SPEC.md 5.2).
     func macOSAutoIsOn() -> Bool
+    /// Turns off System Settings > Appearance Auto, so Halflit can switch. Only called when the user
+    /// chooses "Let Halflit take over"; never on its own. Throws unless Auto reads back as off.
+    func turnOffMacOSAuto() throws
 }
 
 /// Switches through the public System Events scripting interface ("set dark mode") and reads state
@@ -43,6 +46,15 @@ import SchedulerCore
     // UNVERIFIED ON HARDWARE: the Auto setting is stored as this global default (spike S4).
     public func macOSAutoIsOn() -> Bool {
         defaults.bool(forKey: Self.autoKey, domain: UserDefaults.globalDomain) ?? false
+    }
+
+    // UNVERIFIED ON HARDWARE: that writing the global default turns Auto off and that macOS picks the
+    // change up without a logout (spike S4).
+    public func turnOffMacOSAuto() throws {
+        try defaults.setBool(false, forKey: Self.autoKey, domain: UserDefaults.globalDomain)
+        guard !macOSAutoIsOn() else {
+            throw PlatformError("macOS still reports Appearance as Auto after turning it off")
+        }
     }
 
     /// Sets dark mode and returns the value System Events reads back, as "light" or "dark".

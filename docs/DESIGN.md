@@ -4,7 +4,7 @@ The day is one flat field: yellow when light, ink when dark. You drag the edge b
 
 This replaces the earlier Liquid Glass direction. The approved design sources are in `docs/design/`: `HANDOFF.md` is the brief, and each `.dc.html` file is the exact source for one screen. `docs/SPEC.md` still governs behavior.
 
-The popover and every section of the window follow this file. `Glass.swift`, `RuleChip.swift`, `MiniDayStrip` and the older `Theme` tokens are left over from the earlier direction and no screen draws with them; do not use them in new work.
+The popover and every section of the window follow this file. The older `Theme` tokens are left over from the earlier direction; the edge design draws with the tokens in `EdgeTheme.swift`.
 
 ## Principles
 1. **The edge is the control.** The day field shows the day from midnight to midnight. The sun fill runs from the Light rule to the Dark rule, and dragging either edge moves that rule, snapping to 5 minutes. Left and right arrow keys move a focused edge 5 minutes. Moving a solar rule changes its offset and keeps its anchor.
@@ -32,13 +32,13 @@ The popover and every section of the window follow this file. `Glass.swift`, `Ru
 ## Custom controls
 - **Day field:** x is the time of day, 0 to 24 h. The sun fill runs from the Light rule to the Dark rule, with the solar elevation curve over it, drawn from the `SchedulerCore` solar math, and a white dot at now.
 - **Edge handle:** a 10 by 36 pt white bar with a 3 pt ink outline, in a 44 pt wide hit area. Drag to move a rule, snapping to 5 minutes; arrow keys move it 5 minutes.
-- **Phase buttons:** Light is a full sun disc, Auto a half-lit disc, Dark a night disc. The selected one gets an outer ring and a heavier label.
+- **Phase buttons:** Light is a full sun disc, Schedule a half-lit disc, Dark a night disc. The selected one gets an outer ring and a heavier label.
 - **Disc toggle:** a filled sun disc is on, an outline is off. Exposed to accessibility as a toggle.
 - **Bar slider:** 20 rising bars in 5% steps, adjustable by keyboard and VoiceOver. A drag is saved once, on release. "Not set" lights no bars and leaves the Mac's own value alone.
 - **Word picker:** plain words; the selected one is heavier with a 3 pt underline.
 
 ## Popover
-360 pt wide, radius 26, laid out as in `docs/design/Main.dc.html`: kicker, countdown and detail; the day field; the Light / Auto / Dark phase buttons; a footer split in two, "Pause until next" (or "Resume") and "Open schedule".
+360 pt wide, radius 26, laid out as in `docs/design/Main.dc.html`: kicker, countdown and detail; the day field; the Light / Schedule / Dark phase buttons; a footer split in two, "Pause until next" (or "Resume") and "Open schedule".
 
 Three extra states, as in `docs/design/States.dc.html`:
 - **First run:** "Welcome to Halflit", "Split your day", the day field in night with two dashed sun lines where the edges will be, and "Light at sunrise, dark at sunset" plus "Make my own".

@@ -80,6 +80,16 @@ import XCTest
         }
     }
 
+    func testFontsScaleWithTheSystemTextSize() {
+        XCTAssertEqual(AppFonts.textStyle(for: 76), .largeTitle)
+        XCTAssertEqual(AppFonts.textStyle(for: 28), .title)
+        XCTAssertEqual(AppFonts.textStyle(for: 20), .title2)
+        XCTAssertEqual(AppFonts.textStyle(for: 15), .body)
+        XCTAssertEqual(AppFonts.textStyle(for: 14), .body)
+        XCTAssertEqual(AppFonts.textStyle(for: 13), .callout)
+        XCTAssertEqual(AppFonts.textStyle(for: 12), .subheadline)
+    }
+
     func testGeistFacesFollowWeight() {
         XCTAssertEqual(AppFonts.face(for: .regular), .text)
         XCTAssertEqual(AppFonts.face(for: .medium), .textMedium)

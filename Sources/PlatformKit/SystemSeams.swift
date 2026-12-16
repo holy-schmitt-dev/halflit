@@ -53,6 +53,8 @@ func appleScriptLiteral(_ text: String) throws -> String {
     func bool(forKey key: String, domain: String) -> Bool?
     /// Writes a value. Nil removes the key.
     func setString(_ value: String?, forKey key: String, domain: String) throws
+    /// Writes a true or false value. Nil removes the key.
+    func setBool(_ value: Bool?, forKey key: String, domain: String) throws
 }
 
 /// The current user's preferences through CFPreferences, so cfprefsd stays the source of truth.
@@ -75,6 +77,14 @@ func appleScriptLiteral(_ text: String) throws -> String {
 
     public func setString(_ value: String?, forKey key: String, domain: String) throws {
         CFPreferencesSetValue(key as CFString, value as CFString?, app(domain), kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+        guard CFPreferencesSynchronize(app(domain), kCFPreferencesCurrentUser, kCFPreferencesAnyHost) else {
+            throw PlatformError("Could not save the \(domain) setting \(key)")
+        }
+    }
+
+    public func setBool(_ value: Bool?, forKey key: String, domain: String) throws {
+        let flag: CFBoolean? = value.map { $0 ? kCFBooleanTrue : kCFBooleanFalse }
+        CFPreferencesSetValue(key as CFString, flag, app(domain), kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
         guard CFPreferencesSynchronize(app(domain), kCFPreferencesCurrentUser, kCFPreferencesAnyHost) else {
             throw PlatformError("Could not save the \(domain) setting \(key)")
         }

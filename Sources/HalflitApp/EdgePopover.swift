@@ -209,9 +209,9 @@ struct EdgePopover: View {
         let notices = model.notices
         if outcome != nil || !notices.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                if let outcome { EdgeOutcomeView(outcome: outcome, openSettings: { model.perform($0) }) }
+                if let outcome { EdgeOutcomeView(outcome: outcome, openSettings: { model.perform($0) }, takeOver: { model.takeOverFromMacOSAuto() }) }
                 ForEach(notices, id: \.self) { notice in
-                    EdgeNoticeView(notice: notice, openSettings: { model.perform($0) })
+                    EdgeNoticeView(notice: notice, openSettings: { model.perform($0) }, takeOver: { model.takeOverFromMacOSAuto() })
                 }
             }
             .padding(.horizontal, 24)
@@ -271,6 +271,8 @@ struct FooterButtonStyle: ButtonStyle {
 struct EdgeNoticeView: View {
     let notice: Notice
     let openSettings: (SettingsFix) -> Void
+    /// Turns off macOS Auto and applies the schedule. Only the macOS Auto notice shows it.
+    var takeOver: () -> Void = {}
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.colorScheme) private var scheme
 
@@ -283,6 +285,12 @@ struct EdgeNoticeView: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Notice: \(notice.text)")
+            if notice.offersTakeover {
+                Button("Let Halflit take over", action: takeOver)
+                    .buttonStyle(PlainEdgeButtonStyle())
+                    .accessibilityLabel("Let Halflit take over")
+                    .accessibilityHint("Turns off macOS Auto appearance and applies your schedule now.")
+            }
             if let fix = notice.fix {
                 Button(fix.buttonTitle) { openSettings(fix) }
                     .buttonStyle(PlainEdgeButtonStyle())
@@ -306,6 +314,7 @@ struct EdgeNoticeView: View {
 struct EdgeOutcomeView: View {
     let outcome: ActionOutcome
     let openSettings: (SettingsFix) -> Void
+    var takeOver: () -> Void = {}
 
     var body: some View {
         Group {
@@ -320,7 +329,7 @@ struct EdgeOutcomeView: View {
             } else {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(outcome.problems, id: \.self) { problem in
-                        EdgeNoticeView(notice: problem, openSettings: openSettings)
+                        EdgeNoticeView(notice: problem, openSettings: openSettings, takeOver: takeOver)
                     }
                 }
             }

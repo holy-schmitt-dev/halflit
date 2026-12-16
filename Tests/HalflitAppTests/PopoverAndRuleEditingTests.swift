@@ -34,7 +34,7 @@ import XCTest
         XCTAssertEqual(AppearanceMode.selected(override: nil, scheduleSetsAppearance: false, applied: .dark), .dark,
                        "With no rule for light or dark mode, Auto has nothing to follow, so the segment shows what was applied")
         XCTAssertEqual(AppearanceMode.selected(override: nil, scheduleSetsAppearance: false, applied: nil), .auto)
-        XCTAssertEqual(AppearanceMode.allCases.map(\.title), ["Light", "Dark", "Auto"])
+        XCTAssertEqual(AppearanceMode.allCases.map(\.title), ["Light", "Dark", "Schedule"])
     }
 
     func testLightAppliesNowAndAutoGoesBackToTheSchedule() throws {

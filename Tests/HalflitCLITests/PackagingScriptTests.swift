@@ -61,6 +61,19 @@ final class PackagingScriptTests: XCTestCase {
         }
     }
 
+    func testScriptBundlesTheFontLicensesAndNoticesBeforeSigning() throws {
+        let script = try text("scripts/package-app.sh")
+        let licenses = try XCTUnwrap(script.range(of: "cp -R \"$ROOT/LICENSES\" \"$CONTENTS/Resources/LICENSES\""))
+        let notices = try XCTUnwrap(script.range(of: "cp \"$ROOT/THIRD_PARTY.md\" \"$CONTENTS/Resources/THIRD_PARTY.md\""))
+        let sign = try XCTUnwrap(script.range(of: "codesign --force --sign - --timestamp=none \"$APP\""))
+        XCTAssertLessThan(licenses.lowerBound, sign.lowerBound)
+        XCTAssertLessThan(notices.lowerBound, sign.lowerBound)
+        for license in ["OFL-Geist.txt", "OFL-SpaceGrotesk.txt"] {
+            XCTAssertTrue(script.contains("missing license LICENSES/$license") && script.contains(license), "script does not check for \(license)")
+        }
+        XCTAssertTrue(script.contains("missing THIRD_PARTY.md"))
+    }
+
     func testScriptSignsAdHocInsideOutAndVerifies() throws {
         let script = try text("scripts/package-app.sh")
         let helper = try XCTUnwrap(script.range(of: "codesign --force --sign - --timestamp=none \"$XPC\""))

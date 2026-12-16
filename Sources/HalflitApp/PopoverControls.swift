@@ -4,9 +4,9 @@ import SchedulerCore
 
 // The popover's view-model logic, kept free of SwiftUI so tests can check it.
 
-// MARK: - Light / Dark / Auto
+// MARK: - Light / Dark / Schedule
 
-/// The popover's segmented control. Light and Dark apply now and stay until the next switch; Auto
+/// The popover's segmented control. Light and Dark apply now and stay until the next switch; Schedule
 /// drops those picks so the schedule decides again.
 enum AppearanceMode: String, CaseIterable, Identifiable, Sendable {
     case light, dark, auto
@@ -17,7 +17,7 @@ enum AppearanceMode: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .light: "Light"
         case .dark: "Dark"
-        case .auto: "Auto"
+        case .auto: "Schedule"
         }
     }
 

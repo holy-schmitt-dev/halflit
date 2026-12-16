@@ -205,8 +205,8 @@ struct EdgeScheduleSection: View {
     }
 
     @ViewBuilder private var messages: some View {
-        if let outcome = model.outcome { EdgeOutcomeView(outcome: outcome) { model.perform($0) } }
-        ForEach(model.notices, id: \.self) { notice in EdgeNoticeView(notice: notice) { model.perform($0) } }
+        if let outcome = model.outcome { EdgeOutcomeView(outcome: outcome, openSettings: { model.perform($0) }, takeOver: { model.takeOverFromMacOSAuto() }) }
+        ForEach(model.notices, id: \.self) { notice in EdgeNoticeView(notice: notice, openSettings: { model.perform($0) }, takeOver: { model.takeOverFromMacOSAuto() }) }
     }
 
     private var firstRun: some View {

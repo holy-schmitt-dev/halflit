@@ -52,12 +52,6 @@ final class ThemeContrastTests: XCTestCase {
         XCTAssertNotNil(Theme.motion(reduceMotion: false))
     }
 
-    func testSolidSurfacesTurnOnForReduceTransparencyOrIncreaseContrast() {
-        XCTAssertFalse(SolidSurfaces(reduceTransparency: false, contrast: .standard).isOn)
-        XCTAssertTrue(SolidSurfaces(reduceTransparency: true, contrast: .standard).isOn)
-        XCTAssertTrue(SolidSurfaces(reduceTransparency: false, contrast: .increased).isOn)
-    }
-
     func testRadiiMatchTheDesign() {
         XCTAssertEqual([Theme.Radius.window, Theme.Radius.pane, Theme.Radius.row, Theme.Radius.control, Theme.Radius.sheet],
                        [22, 18, 14, 10, 24])

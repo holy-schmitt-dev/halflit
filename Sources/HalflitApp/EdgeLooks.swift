@@ -148,7 +148,7 @@ struct EdgeLooksSection: View {
         let sideBySide = width >= Self.halfWidth * 2
         VStack(alignment: .leading, spacing: 0) {
             if let outcome = model.outcome {
-                EdgeOutcomeView(outcome: outcome) { model.perform($0) }
+                EdgeOutcomeView(outcome: outcome, openSettings: { model.perform($0) }, takeOver: { model.takeOverFromMacOSAuto() })
                     .padding(EdgeInsets(top: 4, leading: 32, bottom: 16, trailing: 32))
             }
             let layout = sideBySide ? AnyLayout(HStackLayout(alignment: .top, spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))

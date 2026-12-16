@@ -27,7 +27,7 @@ public struct FeatureOutcome: Hashable, Sendable {
     static let notInThisBuild = FeatureResult.unavailable("Not available in this build")
     /// Why appearance is unavailable while System Settings > Appearance is on Auto. The app matches it
     /// to offer a button that opens Appearance settings.
-    public nonisolated static let macOSAutoReason = "macOS Appearance is set to Auto, so macOS switches by itself. Choose Light or Dark in System Settings > Appearance to let Halflit switch."
+    public nonisolated static let macOSAutoReason = "macOS Appearance is set to Auto, so macOS switches by itself. Let Halflit take over turns off macOS Auto and applies your schedule now. Or choose Light or Dark in System Settings > Appearance."
 
     public var appearance: (any AppearanceAdapter)?
     public var wallpaper: WallpaperController?
