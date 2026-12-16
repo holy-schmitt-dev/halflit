@@ -180,7 +180,8 @@ struct EdgeScheduleSection: View {
                 // Trailing spaces keep negative tracking from clipping the last glyph.
                 Text(headline.big + "  ")
                     .font(Edge.display(Edge.windowCountdown))
-                    .tracking(Edge.displayTracking(Edge.windowCountdown, em: -0.055))
+                    .tracking(headline.bigIsCountdown ? Edge.numeralTracking(Edge.windowCountdown)
+                        : Edge.displayTracking(Edge.windowCountdown, em: -0.055))
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     .frame(minHeight: 92, alignment: .leading)
@@ -565,7 +566,7 @@ private struct RuleCardContent: View {
     @ViewBuilder private var clock: some View {
         let text = Text(time.map(StatusText.clock) ?? "No time today")
             .font(Edge.display(40))
-            .tracking(Edge.displayTracking(40, em: -0.04))
+            .tracking(Edge.numeralTracking(40))
             .lineLimit(1)
             .minimumScaleFactor(0.6)
         if case .fixed(let fixed) = rule.trigger {

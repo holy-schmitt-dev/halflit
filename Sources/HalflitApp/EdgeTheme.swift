@@ -117,6 +117,10 @@ extension SRGBColor {
 
     static func displayTracking(_ size: CGFloat, em: CGFloat = -0.05) -> CGFloat { size * em }
 
+    /// Tracking for large display numerals such as the countdown and the editor's time. The display face uses
+    /// tabular figures, and at the -0.05 em used for words the feet of two "1"s touch, so numerals get -0.015 em.
+    static func numeralTracking(_ size: CGFloat) -> CGFloat { size * -0.015 }
+
     /// Geist.
     static func body(_ size: CGFloat = 14, _ weight: Font.Weight = .regular) -> Font { AppFonts.text(size, weight) }
 

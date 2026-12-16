@@ -183,7 +183,8 @@ struct EdgePopover: View {
             // No .monospacedDigit() here: with tracking it overlaps the letters of word headlines like "Dark".
             Text(headline.big + "  ")
                 .font(Edge.display(headline.bigIsCountdown ? bigSize : min(bigSize, 60)))
-                .tracking(Edge.displayTracking(bigSize, em: bigSize >= 76 ? -0.055 : -0.05))
+                .tracking(headline.bigIsCountdown ? Edge.numeralTracking(bigSize)
+                    : Edge.displayTracking(bigSize, em: bigSize >= 76 ? -0.055 : -0.05))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .frame(minHeight: bigLine, alignment: .leading)
