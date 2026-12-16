@@ -255,6 +255,21 @@ import XCTest
         XCTAssertEqual(model.heldActionTitle, "Go dark anyway")
     }
 
+    /// The popover's text grows while its window is open, so it must never accept less height than it
+    /// needs: that is what pushed the Light, Auto and Dark names onto the footer's divider.
+    func testPopoverCannotBeSqueezed() throws {
+        func height(_ model: AppModel, offered: CGFloat) -> CGFloat {
+            NSHostingController(rootView: EdgePopover(model: model, openSchedule: {}, quit: {}))
+                .sizeThatFits(in: CGSize(width: Edge.popoverWidth, height: offered)).height
+        }
+        let model = try makeModel(rules: rules())
+        XCTAssertEqual(height(model, offered: 100), height(model, offered: 5_000))
+        model.setAppearanceMode(.dark)
+        XCTAssertEqual(height(model, offered: 100), height(model, offered: 5_000))
+        let empty = try makeModel(rules: [])
+        XCTAssertEqual(height(empty, offered: 100), height(empty, offered: 5_000))
+    }
+
     // MARK: Schedule window
 
     /// Light 7:00 AM, Dark 4:00 PM, and two rules close together in the evening.

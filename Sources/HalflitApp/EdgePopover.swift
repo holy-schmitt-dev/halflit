@@ -33,6 +33,8 @@ struct EdgePopover: View {
         .font(Edge.body())
         .foregroundStyle(Edge.text)
         .frame(width: Edge.popoverWidth, alignment: .leading)
+        // Text can grow while the window is open. Without this the rows overlap instead of the window growing.
+        .fixedSize(horizontal: false, vertical: true)
         .background(Edge.background)
         .animation(Edge.motion(reduceMotion: reduceMotion), value: layout)
         .onDisappear { drag = nil }
