@@ -21,7 +21,7 @@ Halflit also writes short entries to the macOS system log on your Mac, such as w
 
 Halflit uses a location only to calculate sunrise and sunset on your Mac. It does not look up addresses or place names and does not send your location anywhere.
 
-- If you turn on "Use my approximate location" and allow it, Halflit asks macOS for one approximate (reduced accuracy) location. It asks again at most once a week, when your time zone changes, and when you turn the setting on or allow access. The location is rounded to two decimal places (about 1 km) and saved in config.json. Turning the setting off deletes the saved fix.
+- If you choose "Use this Mac's location" and allow it, Halflit asks macOS for one approximate (reduced accuracy) location. It asks again at most once a week, when your time zone changes, and when you turn the setting on or allow access. The location is rounded to two decimal places (about 1 km) and saved in config.json. Turning the setting off, picking a city or typing coordinates deletes the saved fix.
 - Otherwise Halflit uses a city you pick from a short list built into the app, coordinates you type, or a rough guess from your time zone, and says when it is guessing.
 
 ## Open at Login
