@@ -169,7 +169,7 @@ struct EdgeFocusRing: ViewModifier {
 
     func body(content: Content) -> some View {
         content.overlay {
-            if focused {
+            if focused, FocusInput.shared.keyboard {
                 RoundedRectangle(cornerRadius: radius + 3, style: .continuous)
                     .strokeBorder(color ?? Edge.focus, lineWidth: 3)
                     .padding(-3)
@@ -181,5 +181,17 @@ struct EdgeFocusRing: ViewModifier {
 extension View {
     func edgeFocusRing(_ focused: Bool, radius: CGFloat = 8) -> some View {
         modifier(EdgeFocusRing(focused: focused, radius: radius))
+    }
+}
+
+/// A keyboard-only focus ring for buttons whose style does not draw one itself.
+struct KeyboardFocusRing: ViewModifier {
+    var radius: CGFloat = 8
+    @Environment(\.isFocused) private var focused
+
+    func body(content: Content) -> some View {
+        content
+            .focusEffectDisabled()
+            .edgeFocusRing(focused, radius: radius)
     }
 }

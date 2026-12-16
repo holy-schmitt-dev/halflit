@@ -145,6 +145,8 @@ private struct LocationSettingsView: View {
                 .font(Edge.body(Edge.windowBody))
                 .frame(maxWidth: 360, alignment: .leading)
                 .focused($focused, equals: .city)
+                .focusEffectDisabled()
+                .edgeFocusRing(focused == .city, radius: 6)
                 .onSubmit { if let first = matches.first { pick(first) } }
                 .onExitCommand { query = saved }
                 .accessibilityLabel("City")

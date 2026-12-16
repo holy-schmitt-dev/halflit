@@ -781,6 +781,7 @@ struct PillButtonStyle: ButtonStyle {
                 .opacity(configuration.isPressed ? 0.8 : 1)
                 .contentShape(Capsule(style: .circular))
                 .edgeFocusRing(focused, radius: height / 2)
+                .focusEffectDisabled()
         }
     }
 }
@@ -812,11 +813,22 @@ struct PlainEdgeButtonStyle: ButtonStyle {
     var color = Edge.text
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(Edge.body(14, .semibold))
-            .foregroundStyle(color)
-            .frame(minHeight: Edge.minHit)
-            .contentShape(Rectangle())
-            .opacity(configuration.isPressed ? 0.7 : 1)
+        PlainLabel(configuration: configuration, color: color)
+    }
+
+    private struct PlainLabel: View {
+        let configuration: ButtonStyleConfiguration
+        let color: Color
+        @Environment(\.isFocused) private var focused
+
+        var body: some View {
+            configuration.label
+                .font(Edge.body(14, .semibold))
+                .foregroundStyle(color)
+                .frame(minHeight: Edge.minHit)
+                .contentShape(Rectangle())
+                .opacity(configuration.isPressed ? 0.7 : 1)
+                .edgeFocusRing(focused, radius: 6)
+        }
     }
 }

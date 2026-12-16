@@ -63,13 +63,14 @@ Laid out as in `docs/design/Looks.dc.html`, `Hold.dc.html` and `Settings.dc.html
 As in `docs/design/Marks.dc.html`: an outlined circle with the right half filled for light, the left half filled for dark, two pause bars for paused, and a small dot for held. Drawn as a template image so the menu bar tints it. The app icon is a later step.
 
 ## Icons
-- **App icon:** the light app icon from `docs/design/Marks.dc.html`: a yellow (`#FFC83A`) rounded square with a navy (`#151A30`) circle whose right half is white. The source SVGs are `Packaging/AppIcon/icon-light.svg` (shipped) and `icon-dark.svg` (the dark variant, not shipped), each placed on the macOS icon grid (an 824 pt square centered on 1024 pt). `Packaging/AppIcon/Halflit.icns` is built from the light SVG at all ten sizes, copied to `Contents/Resources/Halflit.icns`, and named by `CFBundleIconFile`.
+- **App icon:** the light app icon from `docs/design/Marks.dc.html`: a yellow (`#FFC83A`) rounded square with a navy (`#151A30`) circle whose right half is white. The source SVGs are `Packaging/AppIcon/icon-light.svg` (shipped) and `icon-dark.svg` (the dark variant, not shipped), each placed on the macOS icon grid (an 824 pt square centered on 1024 pt). `Packaging/AppIcon/Halflit.icns` is built from the light SVG rendered at 1024 px and scaled down to all ten sizes (a test checks every size holds the whole artwork), copied to `Contents/Resources/Halflit.icns`, and named by `CFBundleIconFile`.
 - **Dock:** Halflit stays an accessory app with no Dock icon. While the Schedule window is open it becomes a regular app, so the Dock icon shows, and it goes back to accessory when the window closes (`DockPresence`).
 - **Action buttons:** action buttons in the popover and the four window tabs have a leading SF Symbol in the label's semibold weight, hidden from VoiceOver so only the words are read (`ActionLabel`). Inline text links such as "Open Appearance Settings" stay plain.
 
 ## Accessibility
 - Text meets WCAG AA (4.5:1) in both appearances; controls and their outlines reach 3:1.
 - Every control has an accessibility label, is reachable by keyboard and shows a visible focus ring.
+- Focus rings show only after keyboard input (Tab or arrow keys). A click or tap never draws one: FocusInput watches key and mouse presses, and EdgeFocusRing draws only when the latest input was a key. The system focus effect is off in the popover and the Schedule window.
 - Each day field edge is adjustable with the arrow keys and by VoiceOver, and the day field has a spoken summary.
 - Reduce Motion makes changes happen at once. Increase Contrast strengthens secondary text and dividers.
 

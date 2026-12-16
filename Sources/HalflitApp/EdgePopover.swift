@@ -281,6 +281,7 @@ struct FooterButtonStyle: ButtonStyle {
             .background(filled ? Edge.text : Color.clear)
             .contentShape(Rectangle())
             .opacity(configuration.isPressed ? 0.75 : 1)
+            .modifier(KeyboardFocusRing(radius: 6))
     }
 }
 
@@ -314,6 +315,7 @@ struct EdgeLinkButtonStyle: ButtonStyle {
             .frame(minHeight: Edge.minHit)
             .contentShape(Rectangle())
             .opacity(configuration.isPressed ? 0.7 : 1)
+            .modifier(KeyboardFocusRing(radius: 6))
     }
 }
 

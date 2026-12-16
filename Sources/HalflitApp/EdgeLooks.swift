@@ -372,6 +372,7 @@ private struct ThemeRow: View {
                     }
                 }
                 .focused($focused)
+                .focusEffectDisabled()
                 .edgeFocusRing(focused)
                 .onSubmit(save)
                 .accessibilityLabel("\(app.displayName) \(app == .terminal ? "profile" : "theme")")

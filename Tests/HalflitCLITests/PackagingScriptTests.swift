@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import XCTest
 
@@ -104,8 +105,8 @@ final class PackagingScriptTests: XCTestCase {
         XCTAssertEqual(info["CFBundleName"] as? String, "Halflit")
         XCTAssertEqual(info["CFBundleDisplayName"] as? String, "Halflit")
         XCTAssertEqual(info["CFBundlePackageType"] as? String, "APPL")
-        XCTAssertEqual(info["CFBundleShortVersionString"] as? String, "0.1.0")
-        XCTAssertEqual(info["CFBundleVersion"] as? String, "1")
+        XCTAssertEqual(info["CFBundleShortVersionString"] as? String, "0.1.1")
+        XCTAssertEqual(info["CFBundleVersion"] as? String, "2")
         XCTAssertEqual(info["LSMinimumSystemVersion"] as? String, "26.0")
         XCTAssertEqual(info["LSUIElement"] as? Bool, true)
         let types = try XCTUnwrap(info["CFBundleURLTypes"] as? [[String: Any]])
@@ -131,6 +132,55 @@ final class PackagingScriptTests: XCTestCase {
             XCTAssertFalse(content.contains("/Users/"), "\(path) has a home path")
             XCTAssertNil(content.range(of: #"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"#, options: .regularExpression),
                          "\(path) has an email address")
+        }
+    }
+    /// Every size in the app icon is the whole light icon, scaled down. v0.1.0 shipped an icon whose
+    /// sizes below 1024 px were the top-left corner of the 1024 px image or empty, so Finder showed a
+    /// gray tile with a yellow wedge.
+    func testAppIconHasTheWholeArtworkAtEverySize() throws {
+        let data = try Data(contentsOf: Self.repoRoot.appendingPathComponent("Packaging/AppIcon/Halflit.icns"))
+        XCTAssertEqual(String(decoding: data.prefix(4), as: UTF8.self), "icns")
+        var images: [String: NSBitmapImageRep] = [:]
+        var offset = 8
+        while offset + 8 <= data.count {
+            let type = String(decoding: data[offset..<(offset + 4)], as: UTF8.self)
+            let length = Int(data[(offset + 4)..<(offset + 8)].reduce(UInt32(0)) { $0 << 8 | UInt32($1) })
+            guard length >= 8, offset + length <= data.count else { return XCTFail("bad icns element \(type)") }
+            let body = data.subdata(in: (offset + 8)..<(offset + length))
+            if let rep = NSBitmapImageRep(data: body) { images[type] = rep }
+            offset += length
+        }
+        let pngTypes = ["ic11", "ic12", "ic07", "ic13", "ic08", "ic14", "ic09", "ic10"]
+        let expected: [String: Int] = ["ic04": 16, "ic05": 32, "ic11": 32, "ic12": 64, "ic07": 128,
+                                       "ic13": 256, "ic08": 256, "ic14": 512, "ic09": 512, "ic10": 1024]
+        for (type, size) in expected.sorted(by: { $0.key < $1.key }) {
+            guard let rep = images[type] else {
+                XCTAssertFalse(pngTypes.contains(type), "missing \(type)")
+                continue
+            }
+            XCTAssertEqual(rep.pixelsWide, size, "\(type) width")
+            XCTAssertEqual(rep.pixelsHigh, size, "\(type) height")
+            // The artwork is an 824/1024 tile centered on the canvas: it spans about 10% to 90%.
+            var minX = size, maxX = -1, maxY = -1
+            var whiteRight = 0, navyLeft = 0
+            for y in 0..<size {
+                for x in 0..<size {
+                    guard let c = rep.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
+                    if c.alphaComponent > 0.5 {
+                        minX = min(minX, x); maxX = max(maxX, x); maxY = max(maxY, y)
+                    }
+                    // Middle row of the circle: navy on the left half, white on the right half.
+                    if y == size / 2, c.alphaComponent > 0.9 {
+                        if x > size * 55 / 100, x < size * 68 / 100, c.redComponent > 0.9, c.greenComponent > 0.9 { whiteRight += 1 }
+                        if x > size * 32 / 100, x < size * 45 / 100, c.blueComponent < 0.3, c.redComponent < 0.2 { navyLeft += 1 }
+                    }
+                }
+            }
+            XCTAssertGreaterThanOrEqual(maxX, size * 85 / 100, "\(type): artwork is cut off on the right")
+            XCTAssertGreaterThanOrEqual(maxY, size * 85 / 100, "\(type): artwork is cut off at the bottom")
+            XCTAssertLessThanOrEqual(minX, size * 15 / 100, "\(type): artwork is cut off on the left")
+            XCTAssertGreaterThan(whiteRight, 0, "\(type): the circle's white right half is missing")
+            XCTAssertGreaterThan(navyLeft, 0, "\(type): the circle's navy left half is missing")
         }
     }
 }

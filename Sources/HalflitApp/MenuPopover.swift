@@ -17,6 +17,7 @@ struct MenuPopover: View {
         }
         // An outcome belongs to this opening of the popover.
         .onDisappear { model.clearOutcome() }
+        .edgeNoSystemFocusEffect()
     }
 }
 

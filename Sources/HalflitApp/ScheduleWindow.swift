@@ -52,6 +52,7 @@ struct ScheduleWindow: View {
         .background(sectionShortcuts)
         .navigationTitle(section.rawValue)
         .frame(minWidth: 720, minHeight: 520)
+        .edgeNoSystemFocusEffect()
         .onAppear { model.scheduleWindowOpened() }
         .onDisappear {
             model.clearOutcome()
