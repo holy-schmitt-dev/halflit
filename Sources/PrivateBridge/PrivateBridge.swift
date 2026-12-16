@@ -95,7 +95,7 @@ public final class PrivateBridge {
         }
     }
 
-    /// Takes over originals recorded by an earlier helper process. Never replaces one this process recorded.
+    /// Adopts originals recorded by an earlier helper process. Never replaces one this process recorded.
     public func seedOriginals(_ seed: [Feature: FeatureValue]) {
         for (feature, value) in seed where originals[feature] == nil && value.isValid(for: feature) {
             originals[feature] = value

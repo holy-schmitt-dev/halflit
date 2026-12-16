@@ -95,7 +95,7 @@ class Component extends DCLogic {
       t, big, curve, litX: x(s.light), litW: x(s.dark - s.light), paused: s.paused,
       glyph: s.paused ? 'M5.4 5h1.8v6H5.4zM8.8 5h1.8v6H8.8z' : look === 'light' ? 'M8 1.4a6.6 6.6 0 0 1 0 13.2z' : 'M8 1.4a6.6 6.6 0 0 0 0 13.2z',
       kicker: s.paused ? 'Paused for' : s.mode === 'auto' ? 'Dark in' : (s.mode === 'dark' ? 'Dark' : 'Light') + ' by hand for',
-      detail: s.paused ? 'Nothing switches before ' + c : s.mode === 'auto' ? c + ', ' + a : 'The schedule takes over at ' + c,
+      detail: s.paused ? 'Nothing switches before ' + c : s.mode === 'auto' ? c + ', ' + a : 'Back on schedule at ' + c,
       litLeft: x(s.light) + 'px', litWidth: x(s.dark - s.light) + 'px', lightLeft: x(s.light) + 'px', darkLeft: x(s.dark) + 'px',
       lightLabelRight: W - x(s.light) + 12 + 'px', darkLabelLeft: x(s.dark) + 12 + 'px',
       lightClock: this.clock(s.light), darkClock: c, nowX: x(NOW), nowY: this.y(NOW),

@@ -177,7 +177,8 @@ struct EdgeScheduleSection: View {
                 Text(headline.kicker)
                     .font(Edge.body(Edge.windowBody, .medium))
                     .foregroundStyle(colors.secondary)
-                Text(headline.big)
+                // Trailing spaces keep negative tracking from clipping the last glyph.
+                Text(headline.big + "  ")
                     .font(Edge.display(Edge.windowCountdown))
                     .tracking(Edge.displayTracking(Edge.windowCountdown, em: -0.055))
                     .lineLimit(1)

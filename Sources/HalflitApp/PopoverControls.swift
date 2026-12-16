@@ -308,7 +308,7 @@ extension AppModel {
 
         if appearanceMode != .auto, runner.hasOverride(at: now) {
             return PopoverHeadline(kicker: "\(appearanceMode.title) by hand for", big: big,
-                                   detail: "The schedule takes over at \(when)")
+                                   detail: "Back on schedule at \(when)")
         }
         return PopoverHeadline(kicker: "\(title) in", big: big, detail: when)
     }

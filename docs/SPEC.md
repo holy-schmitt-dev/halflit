@@ -137,7 +137,7 @@ Precedent in the studio [F: Moji repo]: Moji v1.1.0 shipped as a Developer ID si
 
 ### 5.2 Fighting macOS's own automation
 - If System Settings > Appearance is on Auto, macOS flips at sunrise and sunset and will fight us. Detect AppleInterfaceStyleSwitchesAutomatically in the global defaults and, on first run and when found, offer a one-click "turn off macOS Auto" with the explanation. Whether writing that default takes effect live is a spike item [U].
-- Night Shift: our app owns the schedule. At takeover set mode to 0 (no macOS schedule), remember the previous mode, schedule and strength, then drive enabled and strength ourselves. Restore on quit if the user chooses. Observe the status notification block to notice external changes.
+- Night Shift: our app owns the schedule. When Halflit starts managing it, set mode to 0 (no macOS schedule), remember the previous mode, schedule and strength, then drive enabled and strength ourselves. Restore on quit if the user chooses. Observe the status notification block to notice external changes.
 - **Manual override:** if the user changes appearance by hand (detected through the appearance notification and a mismatch with what we last applied), treat it as "hold until next switch" for that property, same as the pause button. Setting to turn this off.
 
 ### 5.3 Solar math (offline)
@@ -308,7 +308,7 @@ Milestones are built as small, separately reviewed changes. Hardware checks (spi
 |---|---|---|---|
 | R1 | A macOS update changes or removes CoreBrightness selectors | Medium over a year, high for True Tone and Night Shift features only | Section 2.4; scheduler, dark mode, wallpaper still work; doctor output; fast patch release; beta testing from June |
 | R2 | A wrong private-call signature crashes the app | Low, high | XPC helper isolation, responds(to:) checks, read-back |
-| R3 | macOS Auto appearance or Night Shift schedule fights ours | High if unhandled | Detect and offer to turn off; take over mode 0; manual override handling |
+| R3 | macOS Auto appearance or Night Shift schedule fights ours | High if unhandled | Detect and offer to turn off; switch Night Shift to mode 0; manual override handling |
 | R4 | Guard false positives or negatives (screen share, mic) | Medium | Honest labels, per-signal toggles, user app list, apply-anyway |
 | R5 | Wallpaper API does not cover all Spaces or Aerial wallpapers | Medium, low | Document; dynamic HEIC route later |
 | R6 | Accessory app cannot show the Location prompt | Medium, low | Ask from the window; manual city ladder |

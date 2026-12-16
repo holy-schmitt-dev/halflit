@@ -171,10 +171,11 @@ struct EdgePopover: View {
             Text(headline.kicker)
                 .font(Edge.body(14, .medium))
                 .foregroundStyle(secondary)
-            Text(headline.big)
+            // The trailing spaces keep negative tracking from clipping the last glyph's right edge.
+            // No .monospacedDigit() here: with tracking it overlaps the letters of word headlines like "Dark".
+            Text(headline.big + "  ")
                 .font(Edge.display(headline.bigIsCountdown ? bigSize : min(bigSize, 60)))
                 .tracking(Edge.displayTracking(bigSize, em: bigSize >= 76 ? -0.055 : -0.05))
-                .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .frame(minHeight: bigLine, alignment: .leading)

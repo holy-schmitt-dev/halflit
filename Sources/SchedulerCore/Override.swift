@@ -2,7 +2,7 @@ import Foundation
 
 /// The user chose values by hand: picked a scene in Halflit, or changed a setting outside Halflit
 /// (docs/SPEC.md 5.2). Each chosen property stays as the user left it until the next time a rule that
-/// sets that property fires, then the schedule takes over again.
+/// sets that property fires, then the schedule applies again.
 ///
 /// The end is the next rule firing, not the next change of the desired value: when the user turns dark
 /// mode off and the only rule sets dark every evening, the desired value never changes, but the

@@ -195,7 +195,7 @@ import XCTest
         model.setAppearanceMode(.light)
         let headline = model.popoverHeadline
         XCTAssertEqual(headline.kicker, "Light by hand for")
-        XCTAssertTrue(headline.detail?.hasPrefix("The schedule takes over at 7:00 AM tomorrow") ?? false, headline.detail ?? "nil")
+        XCTAssertTrue(headline.detail?.hasPrefix("Back on schedule at 7:00 AM tomorrow") ?? false, headline.detail ?? "nil")
         model.setAppearanceMode(.auto)
     }
 

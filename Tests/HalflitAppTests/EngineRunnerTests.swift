@@ -163,7 +163,7 @@ import XCTest
         XCTAssertEqual(h.applier.applied, [dark], "The manual change is kept")
         XCTAssertTrue(h.runner.hasOverride(at: chicagoTime(2026, 12, 15, 21, 0)))
 
-        // The 22:00 rule fires and the schedule takes over again.
+        // The 22:00 rule fires and the schedule applies again.
         h.fire(at: chicagoTime(2026, 12, 15, 22, 0))
         XCTAssertEqual(h.applier.applied, [dark, dark])
         XCTAssertFalse(h.runner.hasOverride(at: chicagoTime(2026, 12, 15, 22, 0)))
