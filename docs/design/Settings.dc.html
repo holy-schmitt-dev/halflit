@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Halflit Settings window</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+body{margin:0;background:#0D1019}
+a{color:#A3ABC0}a:hover{color:#F1F3FA}
+button,select{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+select{appearance:none;-webkit-appearance:none}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible+div{outline:3px solid #4C7DFF;outline-offset:3px}
+input[type=text]:focus-visible{outline:none;border-bottom-color:#FFFFFF!important}
+</style>
+</helmet>
+<div style="min-height: 740px; box-sizing: border-box; font-family: Geist, system-ui, sans-serif; font-size: 15px; line-height: 22px; display: flex; flex-direction: column; background: #0D1019; color: #F1F3FA">
+  <nav aria-label="Sections" style="padding: 12px 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px; font-weight: 500">
+    <span aria-hidden="true" style="display: flex; gap: 8px; margin-right: 12px"><i style="width: 12px; height: 12px; border-radius: 6px; background: #3A4158"></i><i style="width: 12px; height: 12px; border-radius: 6px; background: #3A4158"></i><i style="width: 12px; height: 12px; border-radius: 6px; background: #3A4158"></i></span>
+    <a href="Schedule.dc.html" style="line-height: 44px; text-decoration: none; color: #A3ABC0">Schedule</a>
+    <a href="Looks.dc.html" style="line-height: 44px; text-decoration: none; color: #A3ABC0">Looks</a>
+    <a href="Hold.dc.html" style="line-height: 44px; text-decoration: none; color: #A3ABC0">Hold</a>
+    <a href="Settings.dc.html" aria-current="page" style="line-height: 44px; text-decoration: none; color: #FFC83A; box-shadow: inset 0 -3px 0 #FFC83A">Settings</a>
+  </nav>
+  <header style="padding: 12px 32px 40px">
+    <h1 style="margin: 0; font-family: 'Space Grotesk', system-ui, sans-serif; font-weight: 600; font-size: 64px; line-height: 68px; letter-spacing: -0.05em">Only on this Mac</h1>
+    <p style="margin: 8px 0 0; max-width: 560px; color: #A3ABC0">Halflit has no account, no analytics and makes no network requests.</p>
+  </header>
+  <div style="padding: 0 32px 40px; display: flex; flex-wrap: wrap; gap: 40px 64px">
+    <section aria-label="Location" style="flex: 1 1 400px; min-width: 0">
+      <h2 style="margin: 0 0 12px; font-family: 'Space Grotesk', system-ui, sans-serif; font-weight: 600; font-size: 24px; line-height: 30px; letter-spacing: -0.02em">Where the sun is</h2>
+      <label style="display: block; color: #A3ABC0; font-size: 14px" for="city">City</label>
+      <input id="city" type="text" value="{{city}}" onChange="{{setCity}}" style="width: 100%; box-sizing: border-box; height: 64px; padding: 0; border: 0; border-bottom: 3px solid #FFC83A; border-radius: 0; background: transparent; color: #F1F3FA; font-family: 'Space Grotesk', system-ui, sans-serif; font-weight: 600; font-size: 36px; letter-spacing: -0.03em">
+      <div style="display: flex; flex-wrap: wrap; gap: 0 24px; margin-top: 8px; font-weight: 600; color: #FFC83A">
+        <button type="button" style="height: 44px">Use this Mac&#39;s location</button>
+        <button type="button" style="height: 44px">Type coordinates</button>
+      </div>
+      <p style="margin: 8px 0 0; color: #A3ABC0">Used to calculate sunrise and sunset, rounded to about 1 km. It never leaves this Mac.</p>
+    </section>
+    <section aria-label="Displays" style="flex: 1 1 400px; min-width: 0">
+      <h2 style="margin: 0 0 12px; font-family: 'Space Grotesk', system-ui, sans-serif; font-weight: 600; font-size: 24px; line-height: 30px; letter-spacing: -0.02em">Displays</h2>
+      <sc-for list="{{features}}" as="f" hint-placeholder-count="4">
+        <button type="button" aria-pressed="{{f.on}}" onClick="{{f.flip}}" style="width: 100%; min-height: 60px; display: flex; align-items: center; gap: 16px; text-align: left; border-top: 1px solid #2A3042">
+          <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12" fill="{{f.fill}}" stroke="{{f.rim}}" stroke-width="2"></circle></svg>
+          <span style="flex: 1; font-weight: 600">{{f.name}}</span><span style="color: #A3ABC0; text-align: right">{{f.state}}</span>
+        </button>
+      </sc-for>
+      <p style="margin: 12px 0 0; color: #A3ABC0">These use parts of macOS that Apple does not document. Halflit reads each one back after every change.</p>
+      <button type="button" style="height: 44px; font-weight: 600; color: #FFC83A">Check again</button>
+    </section>
+  </div>
+  <footer style="margin-top: auto; padding: 16px 32px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 32px; background: #151A30">
+    <button type="button" aria-pressed="{{login}}" onClick="{{loginFlip}}" style="min-height: 44px; display: flex; align-items: center; gap: 12px; font-weight: 600"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12" fill="{{loginFill}}" stroke="{{loginRim}}" stroke-width="2"></circle></svg>Open at login: {{loginText}}</button>
+    <a href="mailto:help@holyschmittstudios.dev" style="line-height: 44px">help@holyschmittstudios.dev</a>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1120,"height":740}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { on: [true, true, true, false], login: true, city: 'Chicago, US' }; }
+  renderVals() {
+    const s = this.state, fill = (v) => v ? '#FFC83A' : 'transparent', rim = (v) => v ? '#FFC83A' : '#7E89B8';
+    return {
+      city: s.city, setCity: (e) => this.setState({ city: e.target.value }),
+      features: [['Night Shift', 'Available'], ['True Tone', 'Available'], ['Display brightness', 'Available'], ['Keyboard backlight', 'Not yet tested on this macOS']].map(([name, st], i) => ({ name, on: s.on[i], state: s.on[i] ? st : i === 3 ? st : 'Off', fill: fill(s.on[i]), rim: rim(s.on[i]), flip: () => this.setState({ on: s.on.map((v, j) => j === i ? !v : v) }) })),
+      login: s.login, loginText: s.login ? 'on' : 'off', loginFill: fill(s.login), loginRim: rim(s.login), loginFlip: () => this.setState({ login: !s.login })
+    };
+  }
+}
+</script>
+</body>
+</html>

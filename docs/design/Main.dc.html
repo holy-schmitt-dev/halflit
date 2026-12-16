@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Halflit menu bar popover</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:inherit}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid #4C7DFF;outline-offset:3px}
+.s{transition:background-color .5s cubic-bezier(.22,.8,.2,1),color .5s cubic-bezier(.22,.8,.2,1)}
+@media (prefers-reduced-motion:reduce){.s{transition:none}}
+</style>
+</helmet>
+<div class="s" style="width: 520px; height: 620px; box-sizing: border-box; position: relative; overflow: hidden; background: {{t.desk}}; color: {{t.ink}}; font-family: Geist, system-ui, sans-serif; font-size: 14px; line-height: 20px">
+  <div class="s" style="height: 32px; padding: 0 16px; display: flex; align-items: center; justify-content: flex-end; gap: 16px; background: {{t.bar}}; font-size: 13px; font-weight: 500">
+    <span style="display: flex; align-items: center; justify-content: center; width: 36px; height: 24px; border-radius: 7px; background: {{t.ink}}">
+      <svg width="16" height="16" viewBox="0 0 16 16" role="img" aria-label="Halflit menu bar icon"><circle cx="8" cy="8" r="6.6" fill="none" stroke="{{t.bg}}" stroke-width="1.6"></circle><path d="{{glyph}}" fill="{{t.bg}}"></path></svg>
+    </span>
+    <span style="font-variant-numeric: tabular-nums">Tue Dec 15&nbsp; 3:22 PM</span>
+  </div>
+
+  <div class="s" style="position: absolute; left: 80px; top: 44px; width: 360px; box-sizing: border-box; border-radius: 26px; overflow: hidden; background: {{t.bg}}; box-shadow: 0 24px 60px rgba(8,11,24,.34)">
+    <div style="padding: 24px 24px 20px; display: flex; flex-direction: column">
+      <div style="font-weight: 500; color: {{t.sub}}">{{kicker}}</div>
+      <div style="font-family: 'Space Grotesk', system-ui, sans-serif; font-weight: 600; font-size: 76px; line-height: 80px; letter-spacing: -0.055em; white-space: nowrap; font-variant-numeric: tabular-nums">{{big}}</div>
+      <div style="margin-top: 6px; font-variant-numeric: tabular-nums">{{detail}}</div>
+    </div>
+
+    <div style="position: relative; height: 148px; background: #151A30; touch-action: none">
+      <div style="position: absolute; top: 0; bottom: 0; left: {{litLeft}}; width: {{litWidth}}; background: #FFC83A"></div>
+      <svg width="360" height="148" viewBox="0 0 360 148" aria-hidden="true" style="position: absolute; inset: 0">
+        <path d="{{curve}}" fill="none" stroke="#7E89B8" stroke-width="1.5"></path>
+        <clipPath id="litm"><rect x="{{litX}}" y="0" width="{{litW}}" height="148"></rect></clipPath>
+        <path d="{{curve}}" clip-path="url(#litm)" fill="none" stroke="#11141B" stroke-width="1.5"></path>
+        <line x1="0" y1="62" x2="360" y2="62" stroke="#7E89B8" stroke-width="1" stroke-dasharray="1 5"></line>
+        <circle cx="{{nowX}}" cy="{{nowY}}" r="9" fill="#FFFFFF" stroke="#11141B" stroke-width="3"></circle>
+      </svg>
+      <button type="button" aria-label="{{lightAria}}" onPointerDown="{{grabLight}}" onPointerMove="{{move}}" onPointerUp="{{drop}}" onPointerCancel="{{drop}}" onKeyDown="{{keyLight}}" style="position: absolute; top: 0; height: 148px; width: 44px; margin-left: -22px; left: {{lightLeft}}; cursor: ew-resize; touch-action: none">
+        <span style="position: absolute; left: 17px; top: 56px; width: 10px; height: 36px; border-radius: 5px; background: #FFFFFF; box-shadow: 0 0 0 3px #11141B"></span>
+      </button>
+      <button type="button" aria-label="{{darkAria}}" onPointerDown="{{grabDark}}" onPointerMove="{{move}}" onPointerUp="{{drop}}" onPointerCancel="{{drop}}" onKeyDown="{{keyDark}}" style="position: absolute; top: 0; height: 148px; width: 44px; margin-left: -22px; left: {{darkLeft}}; cursor: ew-resize; touch-action: none">
+        <span style="position: absolute; left: 17px; top: 56px; width: 10px; height: 36px; border-radius: 5px; background: #FFFFFF; box-shadow: 0 0 0 3px #11141B"></span>
+      </button>
+      <span style="position: absolute; right: {{lightLabelRight}}; top: 12px; color: #E9ECF8; font-size: 12px; line-height: 16px; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums">{{lightClock}}</span>
+      <span style="position: absolute; left: {{darkLabelLeft}}; top: 12px; color: #E9ECF8; font-size: 12px; line-height: 16px; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums">{{darkClock}}</span>
+    </div>
+
+    <div style="padding: 24px 24px 20px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+      <sc-for list="{{modes}}" as="m" hint-placeholder-count="3">
+        <button type="button" aria-pressed="{{m.on}}" onClick="{{m.pick}}" style="display: flex; flex-direction: column; align-items: center; gap: 10px; border-radius: 16px">
+          <svg width="76" height="76" viewBox="0 0 76 76" aria-hidden="true">
+            <circle cx="38" cy="38" r="36" fill="none" stroke="{{m.ring}}" stroke-width="3"></circle>
+            <circle cx="38" cy="38" r="28" fill="{{m.left}}" stroke="{{t.edge}}" stroke-width="1.5"></circle>
+            <path d="M38 10a28 28 0 0 1 0 56z" fill="{{m.right}}"></path>
+          </svg>
+          <span style="font-weight: {{m.weight}}">{{m.name}}</span>
+        </button>
+      </sc-for>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid {{t.line}}">
+      <button type="button" aria-pressed="{{paused}}" onClick="{{togglePause}}" style="height: 56px; font-weight: 600; border-right: 1px solid {{t.line}}; background: {{pauseBg}}; color: {{pauseInk}}">{{pauseLabel}}</button>
+      <a href="Schedule.dc.html" style="height: 56px; display: flex; align-items: center; justify-content: center; font-weight: 600; text-decoration: none">Open schedule</a>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":520,"height":620}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { light: 431, dark: 960, mode: 'auto', paused: false, drag: null }; }
+  clock(m) { const h = Math.floor(m / 60), n = m % 60; return (h % 12 || 12) + ':' + String(n).padStart(2, '0') + (h < 12 ? ' AM' : ' PM'); }
+  anchor(m, at, name) { const d = m - at; return d === 0 ? 'at ' + name : Math.abs(d) > 90 ? 'fixed time' : Math.abs(d) + ' min ' + (d < 0 ? 'before ' : 'after ') + name; }
+  setEdge(k, m) { this.setState(k === 'light' ? { light: Math.max(300, Math.min(660, m)) } : { dark: Math.max(930, Math.min(1140, m)) }); }
+  y(m) { return 62 - 58 * (Math.cos(2 * Math.PI * (m - 705.5) / 1440) - 0.364); }
+  renderVals() {
+    const s = this.state, NOW = 922, W = 360, x = (m) => m / 1440 * W;
+    const look = s.mode === 'auto' ? 'light' : s.mode;
+    const t = look === 'light'
+      ? { desk: '#8E9BBF', bar: '#C9D1E6', bg: '#F5F6FA', ink: '#11141B', sub: '#4C5364', line: '#D5D9E4', edge: '#11141B' }
+      : { desk: '#2A3256', bar: '#1B2140', bg: '#0D1019', ink: '#F1F3FA', sub: '#A3ABC0', line: '#2A3042', edge: '#F1F3FA' };
+    const left = s.dark - NOW, big = left < 60 ? left + ' min' : Math.floor(left / 60) + 'h ' + (left % 60 ? left % 60 + 'm' : '');
+    const c = this.clock(s.dark), a = this.anchor(s.dark, 980, 'sunset');
+    let curve = ''; for (let m = 0; m <= 1440; m += 30) curve += (m ? 'L' : 'M') + x(m).toFixed(1) + ' ' + this.y(m).toFixed(1);
+    const grab = (k) => (e) => { e.currentTarget.setPointerCapture(e.pointerId); this.setState({ drag: k }); };
+    const key = (k) => (e) => { const d = { ArrowLeft: -5, ArrowRight: 5 }[e.key]; if (d) { e.preventDefault(); this.setEdge(k, s[k] + d); } };
+    const Y = '#FFC83A', N = '#151A30';
+    return {
+      t, big, curve, litX: x(s.light), litW: x(s.dark - s.light), paused: s.paused,
+      glyph: s.paused ? 'M5.4 5h1.8v6H5.4zM8.8 5h1.8v6H8.8z' : look === 'light' ? 'M8 1.4a6.6 6.6 0 0 1 0 13.2z' : 'M8 1.4a6.6 6.6 0 0 0 0 13.2z',
+      kicker: s.paused ? 'Paused for' : s.mode === 'auto' ? 'Dark in' : (s.mode === 'dark' ? 'Dark' : 'Light') + ' by hand for',
+      detail: s.paused ? 'Nothing switches before ' + c : s.mode === 'auto' ? c + ', ' + a : 'The schedule takes over at ' + c,
+      litLeft: x(s.light) + 'px', litWidth: x(s.dark - s.light) + 'px', lightLeft: x(s.light) + 'px', darkLeft: x(s.dark) + 'px',
+      lightLabelRight: W - x(s.light) + 12 + 'px', darkLabelLeft: x(s.dark) + 12 + 'px',
+      lightClock: this.clock(s.light), darkClock: c, nowX: x(NOW), nowY: this.y(NOW),
+      lightAria: 'Light at ' + this.clock(s.light) + '. Use the left and right arrow keys to move it.',
+      darkAria: 'Dark at ' + c + '. Use the left and right arrow keys to move it.',
+      grabLight: grab('light'), grabDark: grab('dark'), keyLight: key('light'), keyDark: key('dark'),
+      drop: () => this.setState({ drag: null }),
+      move: (e) => { if (!s.drag) return; const r = e.currentTarget.parentElement.getBoundingClientRect(); this.setEdge(s.drag, Math.round((e.clientX - r.left) / r.width * 288) * 5); },
+      modes: [['light', 'Light', Y, Y], ['auto', 'Auto', N, Y], ['dark', 'Dark', N, N]].map(([id, name, l, r]) => ({
+        name, left: l, right: r, on: s.mode === id, ring: s.mode === id ? t.ink : 'transparent', weight: s.mode === id ? 600 : 400, pick: () => this.setState({ mode: id }) })),
+      togglePause: () => this.setState({ paused: !s.paused }), pauseLabel: s.paused ? 'Resume' : 'Pause until next',
+      pauseBg: s.paused ? t.ink : 'transparent', pauseInk: s.paused ? t.bg : t.ink
+    };
+  }
+}
+</script>
+</body>
+</html>

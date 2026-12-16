@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Halflit Looks window</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+body{margin:0;background:#F5F6FA}
+a{color:#4C5364}a:hover{color:#11141B}
+button,select{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+select{appearance:none;-webkit-appearance:none}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible+div{outline:3px solid #4C7DFF;outline-offset:3px}
+</style>
+</helmet>
+<div style="min-height: 700px; box-sizing: border-box; font-family: Geist, system-ui, sans-serif; font-size: 15px; line-height: 22px; display: flex; flex-direction: column; background: #F5F6FA; color: #11141B">
+  <nav aria-label="Sections" style="padding: 12px 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px; font-weight: 500">
+    <span aria-hidden="true" style="display: flex; gap: 8px; margin-right: 12px"><i style="width: 12px; height: 12px; border-radius: 6px; background: #C3C9D8"></i><i style="width: 12px; height: 12px; border-radius: 6px; background: #C3C9D8"></i><i style="width: 12px; height: 12px; border-radius: 6px; background: #C3C9D8"></i></span>
+    <a href="Schedule.dc.html" style="line-height: 44px; text-decoration: none; color: #4C5364">Schedule</a>
+    <a href="Looks.dc.html" aria-current="page" style="line-height: 44px; text-decoration: none; color: #11141B; box-shadow: inset 0 -3px 0 #11141B">Looks</a>
+    <a href="Hold.dc.html" style="line-height: 44px; text-decoration: none; color: #4C5364">Hold</a>
+    <a href="Settings.dc.html" style="line-height: 44px; text-decoration: none; color: #4C5364">Settings</a>
+  </nav>
+  <div style="flex: 1; display: flex; flex-wrap: wrap">
+    <section aria-label="Light look" style="flex: 1 1 400px; min-width: 0; box-sizing: border-box; padding: 24px 32px 32px; background: #FFC83A; color: #11141B; display: flex; flex-direction: column; gap: 22px">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px">
+        <h1 style="margin: 0; font-family: 'Space Grotesk', system-ui, sans-serif; font-weight: 600; font-size: 64px; line-height: 68px; letter-spacing: -0.05em">Light</h1>
+        <button type="button" style="height: 44px; padding: 0 20px; border-radius: 22px; background: #11141B; color: #FFC83A; font-weight: 600">Apply now</button>
+      </div>
+      <div style="position: relative; border-radius: 20px; overflow: hidden">
+        <svg viewBox="0 0 480 220" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Light wallpaper: pale mountains under a white sun" style="display: block; width: 100%; height: 220px"><rect width="480" height="220" fill="#DCE9FF"></rect><circle cx="372" cy="52" r="38" fill="#FFFFFF"></circle><path d="M0 140 90 92 170 132 268 70 360 128 430 100 480 124V220H0z" fill="#A9C1EE"></path><path d="M0 172 120 130 230 168 340 126 480 170V220H0z" fill="#6E90D0"></path><path d="M0 204 150 170 300 200 480 168V220H0z" fill="#3D5FA6"></path></svg>
+        <button type="button" style="position: absolute; left: 12px; bottom: 12px; height: 44px; padding: 0 18px; border-radius: 22px; background: #11141B; color: #F5F6FA; font-weight: 600; font-size: 14px">Change wallpaper</button>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 20px 32px">
+        <sc-for list="{{light}}" as="m" hint-placeholder-count="2">
+          <label style="display: block; position: relative">
+            <span style="display: flex; justify-content: space-between; gap: 8px"><span>{{m.name}}</span><span style="font-weight: 600; font-variant-numeric: tabular-nums">{{m.text}}</span></span>
+            <input type="range" min="{{m.min}}" max="100" step="5" value="{{m.value}}" onChange="{{m.set}}" style="position: absolute; left: 0; bottom: 0; width: 100%; height: 48px; margin: 0; opacity: 0; cursor: ew-resize; z-index: 1">
+            <div aria-hidden="true" style="height: 48px; display: flex; align-items: flex-end; gap: 3px; border-radius: 6px">
+              <sc-for list="{{m.bars}}" as="b" hint-placeholder-count="20"><i style="flex: 1; height: {{b.h}}; border-radius: 2px; background: #11141B; opacity: {{b.o}}"></i></sc-for>
+            </div>
+          </label>
+        </sc-for>
+      </div>
+      <div>
+      <button type="button" aria-pressed="{{lightTone}}" onClick="{{lightToneFlip}}" style="width: 100%; display: flex; align-items: center; justify-content: space-between; min-height: 48px; border-top: 1px solid rgba(17,20,27,.24)"><span>True Tone</span><span style="display: flex; align-items: center; gap: 10px; font-weight: 600">{{lightToneText}}<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="{{lightToneFill}}" stroke="#11141B" stroke-width="2"></circle></svg></span></button>
+      <label style="display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; border-top: 1px solid rgba(17,20,27,.24)"><span>Terminal</span><select style="height: 44px; text-align: right; font-weight: 600"><option style="color: #11141B">Basic</option><option style="color: #11141B">Novel</option></select></label>
+      <label style="display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; border-top: 1px solid rgba(17,20,27,.24)"><span>VS Code</span><select style="height: 44px; text-align: right; font-weight: 600"><option style="color: #11141B">Light Modern</option><option style="color: #11141B">Quiet Light</option></select></label>
+      </div>
+    </section>
+    <section aria-label="Dark look" style="flex: 1 1 400px; min-width: 0; box-sizing: border-box; padding: 24px 32px 32px; background: #151A30; color: #F1F3FA; display: flex; flex-direction: column; gap: 22px">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px">
+        <h1 style="margin: 0; font-family: 'Space Grotesk', system-ui, sans-serif; font-weight: 600; font-size: 64px; line-height: 68px; letter-spacing: -0.05em">Dark</h1>
+        <button type="button" style="height: 44px; padding: 0 20px; border-radius: 22px; background: #F1F3FA; color: #151A30; font-weight: 600">Apply now</button>
+      </div>
+      <div style="position: relative; border-radius: 20px; overflow: hidden">
+        <svg viewBox="0 0 480 220" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Dark wallpaper: the same mountains under a moon" style="display: block; width: 100%; height: 220px"><rect width="480" height="220" fill="#0B0E1C"></rect><circle cx="108" cy="52" r="38" fill="#E6EAF8"></circle><path d="M0 140 90 92 170 132 268 70 360 128 430 100 480 124V220H0z" fill="#28315A"></path><path d="M0 172 120 130 230 168 340 126 480 170V220H0z" fill="#1D2547"></path><path d="M0 204 150 170 300 200 480 168V220H0z" fill="#131934"></path></svg>
+        <button type="button" style="position: absolute; left: 12px; bottom: 12px; height: 44px; padding: 0 18px; border-radius: 22px; background: #11141B; color: #F5F6FA; font-weight: 600; font-size: 14px">Change wallpaper</button>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 20px 32px">
+        <sc-for list="{{dark}}" as="m" hint-placeholder-count="2">
+          <label style="display: block; position: relative">
+            <span style="display: flex; justify-content: space-between; gap: 8px"><span>{{m.name}}</span><span style="font-weight: 600; font-variant-numeric: tabular-nums">{{m.text}}</span></span>
+            <input type="range" min="{{m.min}}" max="100" step="5" value="{{m.value}}" onChange="{{m.set}}" style="position: absolute; left: 0; bottom: 0; width: 100%; height: 48px; margin: 0; opacity: 0; cursor: ew-resize; z-index: 1">
+            <div aria-hidden="true" style="height: 48px; display: flex; align-items: flex-end; gap: 3px; border-radius: 6px">
+              <sc-for list="{{m.bars}}" as="b" hint-placeholder-count="20"><i style="flex: 1; height: {{b.h}}; border-radius: 2px; background: #F1F3FA; opacity: {{b.o}}"></i></sc-for>
+            </div>
+          </label>
+        </sc-for>
+      </div>
+      <div>
+      <button type="button" aria-pressed="{{darkTone}}" onClick="{{darkToneFlip}}" style="width: 100%; display: flex; align-items: center; justify-content: space-between; min-height: 48px; border-top: 1px solid rgba(241,243,250,.2)"><span>True Tone</span><span style="display: flex; align-items: center; gap: 10px; font-weight: 600">{{darkToneText}}<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="{{darkToneFill}}" stroke="#F1F3FA" stroke-width="2"></circle></svg></span></button>
+      <label style="display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; border-top: 1px solid rgba(241,243,250,.2)"><span>Terminal</span><select style="height: 44px; text-align: right; font-weight: 600"><option style="color: #11141B">Pro</option><option style="color: #11141B">Homebrew</option></select></label>
+      <label style="display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; border-top: 1px solid rgba(241,243,250,.2)"><span>VS Code</span><select style="height: 44px; text-align: right; font-weight: 600"><option style="color: #11141B">Dark Modern</option><option style="color: #11141B">Monokai</option></select></label>
+      </div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1120,"height":700}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { l: [0, 80], d: [60, 40], lt: true, dt: false }; }
+  meters(k) {
+    return ['Night Shift warmth', 'Brightness'].map((name, i) => {
+      const v = this.state[k][i];
+      return { name, value: v, min: i ? 10 : 0, text: v ? v + '%' : 'Off',
+        set: (e) => { const a = [...this.state[k]]; a[i] = +e.target.value; this.setState({ [k]: a }); },
+        bars: Array.from({ length: 20 }, (_, j) => ({ h: 10 + j * 1.3 + 'px', o: (j + 1) * 5 <= v ? 1 : 0.28 })) };
+    });
+  }
+  renderVals() {
+    const s = this.state;
+    return { light: this.meters('l'), dark: this.meters('d'),
+      lightTone: s.lt, lightToneText: s.lt ? 'On' : 'Off', lightToneFill: s.lt ? '#11141B' : 'transparent', lightToneFlip: () => this.setState({ lt: !s.lt }),
+      darkTone: s.dt, darkToneText: s.dt ? 'On' : 'Off', darkToneFill: s.dt ? '#F1F3FA' : 'transparent', darkToneFlip: () => this.setState({ dt: !s.dt }) };
+  }
+}
+</script>
+</body>
+</html>

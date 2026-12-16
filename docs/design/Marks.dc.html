@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Halflit icon and menu bar glyphs</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+body{margin:0;background:#F5F6FA}
+a{color:#11141B}a:hover{color:#11141B}
+button,select{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+select{appearance:none;-webkit-appearance:none}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible+div{outline:3px solid #4C7DFF;outline-offset:3px}
+</style>
+</helmet>
+<div style="width: 400px; height: 580px; box-sizing: border-box; padding: 40px 36px; background: #F5F6FA; color: #11141B; font-family: Geist, system-ui, sans-serif; display: flex; flex-direction: column; justify-content: space-between">
+  <h1 style="margin: 0; font-family: 'Space Grotesk', system-ui, sans-serif; font-weight: 600; font-size: 64px; line-height: 64px; letter-spacing: -0.06em">Halflit</h1>
+  <div style="display: flex; justify-content: space-between"><svg width="152" height="152" viewBox="0 0 152 152" role="img" aria-label="Light app icon"><rect width="152" height="152" rx="35" fill="#FFC83A"></rect><circle cx="76" cy="76" r="44" fill="#151A30" stroke="none" stroke-width="3"></circle><path d="M76 32a44 44 0 0 1 0 88z" fill="#FFFFFF"></path></svg><svg width="152" height="152" viewBox="0 0 152 152" role="img" aria-label="Dark app icon"><rect width="152" height="152" rx="35" fill="#151A30"></rect><circle cx="76" cy="76" r="44" fill="#0D1019" stroke="#FFC83A" stroke-width="3"></circle><path d="M76 32a44 44 0 0 1 0 88z" fill="#FFC83A"></path></svg></div>
+  <div style="display: flex; justify-content: space-between"><div style="display: flex; flex-direction: column; align-items: center; gap: 8px"><svg width="36" height="36" viewBox="0 0 16 16" role="img" aria-label="Menu bar glyph, light"><circle cx="8" cy="8" r="6.6" fill="none" stroke="#11141B" stroke-width="1.5"></circle><path d="M8 1.4a6.6 6.6 0 0 1 0 13.2z" fill="#11141B"></path></svg><span style="font-size: 13px">Light</span></div><div style="display: flex; flex-direction: column; align-items: center; gap: 8px"><svg width="36" height="36" viewBox="0 0 16 16" role="img" aria-label="Menu bar glyph, dark"><circle cx="8" cy="8" r="6.6" fill="none" stroke="#11141B" stroke-width="1.5"></circle><path d="M8 1.4a6.6 6.6 0 0 0 0 13.2z" fill="#11141B"></path></svg><span style="font-size: 13px">Dark</span></div><div style="display: flex; flex-direction: column; align-items: center; gap: 8px"><svg width="36" height="36" viewBox="0 0 16 16" role="img" aria-label="Menu bar glyph, paused"><circle cx="8" cy="8" r="6.6" fill="none" stroke="#11141B" stroke-width="1.5"></circle><path d="M5.4 5h1.8v6H5.4zM8.8 5h1.8v6H8.8z" fill="#11141B"></path></svg><span style="font-size: 13px">Paused</span></div><div style="display: flex; flex-direction: column; align-items: center; gap: 8px"><svg width="36" height="36" viewBox="0 0 16 16" role="img" aria-label="Menu bar glyph, held"><circle cx="8" cy="8" r="6.6" fill="none" stroke="#11141B" stroke-width="1.5"></circle><path d="M8 5.2a2.8 2.8 0 1 1 0 5.6a2.8 2.8 0 1 1 0-5.6z" fill="#11141B"></path></svg><span style="font-size: 13px">Held</span></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":400,"height":580}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

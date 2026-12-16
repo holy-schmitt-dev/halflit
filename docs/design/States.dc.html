@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Halflit popover states</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+body{margin:0;background:#8E9BBF}
+a{color:#11141B}a:hover{color:#11141B}
+button,select{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+select{appearance:none;-webkit-appearance:none}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible+div{outline:3px solid #4C7DFF;outline-offset:3px}
+</style>
+</helmet>
+<div style="width: 1240px; height: 580px; box-sizing: border-box; padding: 40px; background: #8E9BBF; display: flex; gap: 40px; align-items: flex-start; font-family: Geist, system-ui, sans-serif; font-size: 14px; line-height: 20px">
+
+  <section aria-label="First run" style="flex: none; width: 360px; border-radius: 26px; overflow: hidden; background: #F5F6FA; color: #11141B; display: flex; flex-direction: column">
+    <div style="padding: 24px 24px 20px">
+      <div style="font-weight: 500; color: #4C5364">Welcome to Halflit</div>
+      <h2 style="margin: 0; font-family: 'Space Grotesk', system-ui, sans-serif; font-weight: 600; font-size: 42px; line-height: 46px; letter-spacing: -0.05em; min-height: 68px">Split your day</h2>
+      <div style="margin-top: 6px; min-height: 40px">Nothing changes until your schedule has a rule. One tap adds two that run every day.</div>
+    </div>
+    <div aria-hidden="true" style="position: relative; height: 148px; background: #1C2342; overflow: hidden"><svg width="360" height="148" viewBox="0 0 360 148"><path d="M108 0v148M245 0v148" stroke="#FFC83A" stroke-width="2" stroke-dasharray="6 7"></path></svg></div>
+    <div style="padding: 20px 24px 24px; display: flex; flex-direction: column; gap: 8px"><button type="button" style="height: 52px; border-radius: 26px; background: #11141B; color: #F5F6FA; font-weight: 600">Light at sunrise, dark at sunset</button><button type="button" style="height: 44px; font-weight: 600">Make my own</button></div>
+  </section>
+
+  <section aria-label="Held during a call" style="flex: none; width: 360px; border-radius: 26px; overflow: hidden; background: #F5F6FA; color: #11141B; display: flex; flex-direction: column">
+    <div style="padding: 24px 24px 20px">
+      <div style="font-weight: 500; color: #4C5364">Held: call</div>
+      <h2 style="margin: 0; font-family: 'Space Grotesk', system-ui, sans-serif; font-weight: 600; font-size: 60px; line-height: 64px; letter-spacing: -0.05em; min-height: 68px">Still light</h2>
+      <div style="margin-top: 6px; min-height: 40px">Dark was due at 4:00 PM. It switches when your call ends.</div>
+    </div>
+    <div aria-hidden="true" style="position: relative; height: 148px; background: #1C2342; overflow: hidden"><div style="position: absolute; top: 0; bottom: 0; left: 108px; width: 152px; background: #FFC83A"></div><div style="position: absolute; top: 0; bottom: 0; left: 240px; width: 20px; background: repeating-linear-gradient(135deg, #FFC83A 0 6px, #B98500 6px 12px)"></div><span style="position: absolute; left: 235px; top: 56px; width: 10px; height: 36px; border-radius: 5px; background: #FFFFFF; box-shadow: 0 0 0 3px #11141B"></span></div>
+    <div style="padding: 20px 24px 24px; display: flex; flex-direction: column; gap: 8px"><button type="button" style="height: 52px; border-radius: 26px; background: #11141B; color: #F5F6FA; font-weight: 600">Go dark anyway</button><button type="button" style="height: 44px; font-weight: 600">Pause until next</button></div>
+  </section>
+
+  <section aria-label="After dark" style="flex: none; width: 360px; border-radius: 26px; overflow: hidden; background: #0D1019; color: #F1F3FA; display: flex; flex-direction: column">
+    <div style="padding: 24px 24px 20px">
+      <div style="font-weight: 500; color: #A3ABC0">Light in</div>
+      <h2 style="margin: 0; font-family: 'Space Grotesk', system-ui, sans-serif; font-weight: 600; font-size: 60px; line-height: 64px; letter-spacing: -0.05em; min-height: 68px">10h 31m</h2>
+      <div style="margin-top: 6px; min-height: 40px">7:11 AM tomorrow, at sunrise</div>
+    </div>
+    <div aria-hidden="true" style="position: relative; height: 148px; background: #1C2342; overflow: hidden"><div style="position: absolute; top: 0; bottom: 0; left: 108px; width: 132px; background: #FFC83A"></div><span style="position: absolute; left: 103px; top: 56px; width: 10px; height: 36px; border-radius: 5px; background: #FFFFFF; box-shadow: 0 0 0 3px #11141B"></span><span style="position: absolute; left: 235px; top: 56px; width: 10px; height: 36px; border-radius: 5px; background: #FFFFFF; box-shadow: 0 0 0 3px #11141B"></span></div>
+    <div style="padding: 20px 24px 24px; display: flex; flex-direction: column; gap: 8px"><button type="button" style="height: 52px; border-radius: 26px; background: #FFC83A; color: #11141B; font-weight: 600">Go light now</button><button type="button" style="height: 44px; font-weight: 600">Pause until next</button></div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1240,"height":580}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
