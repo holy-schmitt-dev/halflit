@@ -448,16 +448,20 @@ struct FlowLayout: Layout {
 
 /// The held band: diagonal stripes of sun and darker gold.
 struct HeldStripes: View {
+    var stripe = Edge.heldStripe
+    /// How far apart the stripes are, as a stripe and its gap.
+    var width: CGFloat = 6
+
     var body: some View {
         Canvas { context, size in
             context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Edge.sun))
-            let step: CGFloat = 12 * 1.414
+            let step = width * 2 * 1.414
             var x = -size.height
             while x < size.width + size.height {
                 var stripe = Path()
                 stripe.move(to: CGPoint(x: x, y: size.height))
                 stripe.addLine(to: CGPoint(x: x + size.height, y: 0))
-                context.stroke(stripe, with: .color(Edge.heldStripe), lineWidth: 6 * 1.414 / 2)
+                context.stroke(stripe, with: .color(self.stripe), lineWidth: width * 1.414 / 2)
                 x += step
             }
         }
@@ -545,23 +549,41 @@ struct HalfDisc: Shape {
 
 // MARK: - Disc toggle
 
-/// A disc that is filled when on and outlined when off. Exposed as a toggle.
+/// A row with a disc that is a filled sun when on and an outline when off. Exposed as a toggle.
 struct DiscToggle: View {
     let title: String
+    /// The words at the end of the row, such as "On" or "Available".
+    var detail: String?
+    var font = Edge.body(Edge.windowBody)
+    var minHeight = Edge.minHit
+    /// What VoiceOver calls the toggle, when the title alone does not say what it does.
+    var label: String?
     @Binding var isOn: Bool
     @FocusState private var focused: Bool
+    @Environment(\.edgeColors) private var colors
+
+    static let discSize: CGFloat = 28
 
     var body: some View {
         Button { isOn.toggle() } label: {
-            HStack(spacing: 12) {
+            HStack(spacing: 16) {
                 Circle()
-                    .fill(isOn ? Edge.text : Color.clear)
-                    .overlay(Circle().strokeBorder(Edge.text, lineWidth: 2))
-                    .frame(width: 24, height: 24)
-                Text(title).font(Edge.body(15, isOn ? .medium : .regular)).foregroundStyle(Edge.text)
-                Spacer(minLength: 0)
+                    .fill(isOn ? Edge.sun : Color.clear)
+                    .overlay(Circle().strokeBorder(isOn ? colors.accent : colors.secondary, lineWidth: 2))
+                    .frame(width: Self.discSize, height: Self.discSize)
+                Text(title)
+                    .font(font)
+                    .foregroundStyle(Edge.text)
+                    .multilineTextAlignment(.leading)
+                if let detail {
+                    Spacer(minLength: 0)
+                    Text(detail)
+                        .font(Edge.body(Edge.windowBody))
+                        .foregroundStyle(colors.secondary)
+                        .multilineTextAlignment(.trailing)
+                }
             }
-            .frame(minHeight: Edge.minHit)
+            .frame(minHeight: minHeight)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -569,18 +591,24 @@ struct DiscToggle: View {
         .focusEffectDisabled()
         .edgeFocusRing(focused)
         .accessibilityRepresentation {
-            Toggle(title, isOn: $isOn)
+            Toggle(label ?? title, isOn: $isOn)
+                .accessibilityHint(detail.map { ["On", "Off"].contains($0) ? "" : $0 } ?? "")
         }
     }
 }
 
 // MARK: - Bar slider
 
-/// 20 rising bars in 5% steps. Arrow keys and VoiceOver adjust it; clicking or dragging sets it.
+/// 20 rising bars in 5% steps, under a name and a value. Arrow keys and VoiceOver adjust it; clicking
+/// or dragging sets it, and a drag is saved once, on release. Drawn in the color around it.
 struct BarSlider: View {
     let title: String
-    /// 0 to 100.
-    @Binding var value: Int
+    /// 0 to 100. Nil is "Not set", which leaves the Mac's own value alone.
+    let value: Int?
+    var minimum = 0
+    let set: (Int?) -> Void
+    /// The value under the pointer during a drag.
+    @State private var preview: Int?
     @FocusState private var focused: Bool
 
     static let bars = 20
@@ -589,41 +617,99 @@ struct BarSlider: View {
         Int((min(max(percent, 0), 100) / 5).rounded()) * 5
     }
 
-    private var lit: Int { Self.snap(Double(value)) / 5 }
+    /// "Not set", "Off", "60%".
+    static func text(_ value: Int?) -> String {
+        guard let value else { return "Not set" }
+        return value == 0 ? "Off" : "\(value)%"
+    }
+
+    private func clamp(_ percent: Double) -> Int { max(minimum, Self.snap(percent)) }
+
+    private func step(_ change: Int) {
+        let new = clamp(Double((value ?? 0) + change))
+        if new != value { set(new) }
+    }
 
     var body: some View {
-        GeometryReader { geo in
-            HStack(alignment: .bottom, spacing: 4) {
-                ForEach(0..<Self.bars, id: \.self) { index in
-                    RoundedRectangle(cornerRadius: 2)
-                        .fill(index < lit ? Edge.text : Edge.divider)
-                        .frame(height: 12 + CGFloat(index) * (32 / CGFloat(Self.bars - 1)))
-                        .frame(maxWidth: .infinity)
+        let shown = preview ?? value
+        let lit = Self.snap(Double(shown ?? 0)) / 5
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 4) {
+                Text(title).lineLimit(1)
+                Spacer(minLength: 4)
+                Text(Self.text(shown))
+                    .font(Edge.body(Edge.windowBody, .semibold))
+                    .monospacedDigit()
+                    .fixedSize()
+                if value != nil { ClearButton(title: title) { set(nil) } }
+            }
+            .frame(minHeight: 24)
+            GeometryReader { geo in
+                HStack(alignment: .bottom, spacing: 3) {
+                    ForEach(0..<Self.bars, id: \.self) { index in
+                        RoundedRectangle(cornerRadius: 2)
+                            .fill(.foreground)
+                            .opacity(index < lit ? 1 : 0.28)
+                            .frame(height: 10 + CGFloat(index) * 1.3)
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+                .frame(height: geo.size.height, alignment: .bottom)
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 0)
+                    .onChanged { preview = clamp(Double($0.location.x / max(geo.size.width, 1)) * 100) }
+                    .onEnded { _ in
+                        if let preview, preview != value { set(preview) }
+                        preview = nil
+                    })
+                .allowsWindowActivationEvents(true)
+            }
+            .frame(height: 48)
+            .focusable()
+            .focused($focused)
+            .focusEffectDisabled()
+            .edgeFocusRing(focused)
+            .onKeyPress(.leftArrow) { step(-5); return .handled }
+            .onKeyPress(.downArrow) { step(-5); return .handled }
+            .onKeyPress(.rightArrow) { step(5); return .handled }
+            .onKeyPress(.upArrow) { step(5); return .handled }
+            .accessibilityElement()
+            .accessibilityLabel(title)
+            .accessibilityValue(Self.text(value))
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: step(5)
+                case .decrement: step(-5)
+                @unknown default: break
                 }
             }
-            .frame(height: geo.size.height, alignment: .bottom)
-            .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0).onChanged { value = Self.snap(Double($0.location.x / geo.size.width) * 100) })
         }
-        .frame(height: Edge.minHit)
-        .focusable()
+    }
+}
+
+/// A small cross that takes a setting out of a look, so Halflit leaves it alone.
+struct ClearButton: View {
+    let title: String
+    let clear: () -> Void
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        Button(action: clear) {
+            Image(systemName: "xmark")
+                .font(.system(size: 11, weight: .bold))
+                .frame(width: 24, height: 24)
+                .edgeFocusRing(focused, radius: 12)
+                .frame(width: 32, height: Edge.minHit)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
         .focused($focused)
         .focusEffectDisabled()
-        .edgeFocusRing(focused)
-        .onKeyPress(.leftArrow) { value = Self.snap(Double(value - 5)); return .handled }
-        .onKeyPress(.downArrow) { value = Self.snap(Double(value - 5)); return .handled }
-        .onKeyPress(.rightArrow) { value = Self.snap(Double(value + 5)); return .handled }
-        .onKeyPress(.upArrow) { value = Self.snap(Double(value + 5)); return .handled }
-        .accessibilityElement()
-        .accessibilityLabel(title)
-        .accessibilityValue("\(Self.snap(Double(value)))%")
-        .accessibilityAdjustableAction { direction in
-            switch direction {
-            case .increment: value = Self.snap(Double(value + 5))
-            case .decrement: value = Self.snap(Double(value - 5))
-            @unknown default: break
-            }
-        }
+        // The hit area is taller than the row; the row keeps its height.
+        .padding(.vertical, (24 - Edge.minHit) / 2)
+        .padding(.trailing, -10)
+        .help("Not set: Halflit leaves it alone")
+        .accessibilityLabel("Stop setting \(title)")
     }
 }
 
@@ -671,22 +757,26 @@ struct PillButtonStyle: ButtonStyle {
     enum Kind { case ink, sun }
     var kind: Kind = .ink
     var height: CGFloat = 52
+    /// As wide as its words, instead of as wide as it can be.
+    var hugs = false
 
     func makeBody(configuration: Configuration) -> some View {
-        PillLabel(configuration: configuration, kind: kind, height: height)
+        PillLabel(configuration: configuration, kind: kind, height: height, hugs: hugs)
     }
 
     private struct PillLabel: View {
         let configuration: ButtonStyleConfiguration
         let kind: Kind
         let height: CGFloat
+        let hugs: Bool
         @Environment(\.isFocused) private var focused
 
         var body: some View {
             configuration.label
                 .font(Edge.body(14, .semibold))
                 .foregroundStyle(kind == .sun ? Theme.color(Edge.curveOverSunRGB) : Edge.background)
-                .frame(maxWidth: .infinity, minHeight: height)
+                .padding(.horizontal, hugs ? 20 : 0)
+                .frame(maxWidth: hugs ? nil : .infinity, minHeight: height)
                 .background(Capsule(style: .circular).fill(kind == .sun ? Edge.sun : Edge.text))
                 .opacity(configuration.isPressed ? 0.8 : 1)
                 .contentShape(Capsule(style: .circular))

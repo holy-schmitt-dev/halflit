@@ -147,6 +147,9 @@ struct ActionOutcome: Hashable, Sendable {
     private var actionReports: [AppliedFeature] = []
     private var actionProblems: [Notice] = []
 
+    /// The apps on this Mac whose theme Looks offers to set. iTerm2 is never one: it follows the
+    /// appearance by itself and Halflit does not change it.
+    @ObservationIgnored let themedApps: [DevApp]
     @ObservationIgnored let runner: EngineRunner
     @ObservationIgnored private let store: ConfigStore
     @ObservationIgnored private let location: LocationProvider
@@ -161,11 +164,13 @@ struct ActionOutcome: Hashable, Sendable {
     ///   - makeApplier: builds the scene applier from the loaded state and config.
     ///   - makeSignals: builds the guard signals from the loaded config.
     ///   - prober: probes the private features for the Schedule window; nil leaves them "not checked".
+    ///   - themedApps: the apps on this Mac whose theme Halflit can set.
     ///   - onConfigSaved: passes a new config to the adapters built above.
     init(store: ConfigStore, makeApplier: (RuntimeState, AppConfig) -> any SceneApplying,
          makeSignals: (AppConfig) -> any GuardSignals, wake: any WakeScheduler, fixer: any LocationFixing,
          loginService: any LoginItemService, activation: any ActivationPolicyControlling, now: @escaping () -> Date,
          timeZone: @escaping () -> TimeZone, prober: (any PrivateFeatureProbing)? = nil,
+         themedApps: [DevApp] = [.terminal, .vsCode],
          onConfigSaved: @escaping (AppConfig) -> Void = { _ in }) {
         let loadedConfig = store.loadConfig()
         let loadedState = store.loadState()
@@ -180,6 +185,7 @@ struct ActionOutcome: Hashable, Sendable {
         self.now = now
         self.timeZone = timeZone
         self.prober = prober
+        self.themedApps = themedApps
         self.onConfigSaved = onConfigSaved
         self.runner = EngineRunner(config: loadedConfig.value, state: loadedState.value,
                                    applier: makeApplier(loadedState.value, loadedConfig.value),
@@ -231,11 +237,27 @@ struct ActionOutcome: Hashable, Sendable {
             now: now,
             timeZone: { TimeZone.current },
             prober: HelperFeatureProber(),
+            themedApps: installedThemedApps(home: FileManager.default.homeDirectoryForCurrentUser),
             onConfigSaved: { config in
                 applier?.update(disabledPrivateFeatures: config.disabledPrivateFeatures)
                 signals?.settings = config.guardSettings
             }
         )
+    }
+
+    /// Terminal, plus the others when they are here, found the way their theme adapters find them.
+    static func installedThemedApps(home: URL) -> [DevApp] {
+        DevApp.allCases.filter { app in
+            switch app {
+            case .terminal: true
+            // Xcode's setting names are not confirmed yet (spike S6).
+            case .iTerm2, .xcode: false
+            case .vsCode, .cursor:
+                EditorSettingsAdapter.defaultSettingsURL(for: app, home: home).map {
+                    FileManager.default.fileExists(atPath: $0.deletingLastPathComponent().path)
+                } ?? false
+            }
+        }
     }
 
     /// Starts watching system events and runs the first step.
@@ -468,18 +490,21 @@ struct ActionOutcome: Hashable, Sendable {
         }
     }
 
+    /// Picks a city, or clears it. Picking one stops using this Mac's location, which would win over it.
     func choose(_ city: City?) {
         var updated = config
         updated.schedule.location.city = city
+        if city != nil { updated.schedule.location.useSystemLocation = false; updated.schedule.location.lastFix = nil }
         save(updated)
     }
 
-    /// Saves typed coordinates. Returns false when they are out of range.
+    /// Saves typed coordinates, in place of this Mac's location or a city, which would win over them.
+    /// Returns false when they are out of range.
     @discardableResult
     func setManual(latitude: Double, longitude: Double) -> Bool {
         guard let coordinate = Coordinate(latitude: latitude, longitude: longitude) else { return false }
         var updated = config
-        updated.schedule.location.manual = coordinate
+        updated.schedule.location = LocationSettings(manual: coordinate)
         save(updated)
         return true
     }
@@ -498,9 +523,9 @@ struct ActionOutcome: Hashable, Sendable {
         var updated = config
         updated.schedule.rules = [
             Rule(name: "Morning", trigger: .solar(event: .sunrise, offsetMinutes: 0, fallback: LocalTime(hour: 7, minute: 0)),
-                 scene: Scene(appearance: .light)),
+                 scene: look(.light)),
             Rule(name: "Evening", trigger: .solar(event: .sunset, offsetMinutes: 0, fallback: LocalTime(hour: 19, minute: 0)),
-                 scene: Scene(appearance: .dark))
+                 scene: look(.dark))
         ]
         save(updated)
         if let configSaveError { actionProblems.insert(Notice(configSaveError), at: 0) }
@@ -568,7 +593,7 @@ struct ActionOutcome: Hashable, Sendable {
     }
 
     /// "30 minutes", "1 hour", "2 hours", "No limit". Other values are shown in minutes.
-    static func maxHoldName(_ seconds: TimeInterval?) -> String {
+    nonisolated static func maxHoldName(_ seconds: TimeInterval?) -> String {
         guard let seconds else { return "No limit" }
         // Clamped so a hand-edited value cannot trap the Int conversion; the engine treats negatives as 0.
         let minutes = Int(min(max(seconds / 60, 0), 1_000_000_000).rounded())

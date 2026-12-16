@@ -55,7 +55,16 @@ extension SRGBColor {
     /// The grip of a rule that is not selected, in the window.
     static let handleResting = Theme.color(.hex(0xC3CAE0))
     static let heldStripe = Theme.color(heldStripeRGB)
+    /// The softer stripe of the example in the Hold section.
+    static let holdExampleStripe = Theme.color(.hex(0xE5AC1C))
     static let focus = Theme.color(focusRGB)
+
+    /// The drawing shown until a look has a wallpaper: sky, sun or moon, and three ranges, far to near.
+    static func landscape(_ appearance: Appearance) -> [Color] {
+        let values: [UInt32] = appearance == .light ? [0xDCE9FF, 0xFFFFFF, 0xA9C1EE, 0x6E90D0, 0x3D5FA6]
+            : [0x0B0E1C, 0xE6EAF8, 0x28315A, 0x1D2547, 0x131934]
+        return values.map { Theme.color(.hex($0)) }
+    }
 
     static let background = dynamic(\.background)
     static let text = dynamic(\.text)
@@ -143,16 +152,22 @@ extension EnvironmentValues {
     }
 }
 
+extension EnvironmentValues {
+    /// The focus ring's color when the usual one would not stand out, as on the sun half of Looks.
+    @Entry var edgeFocusColor: Color?
+}
+
 /// A visible focus ring in the design's focus color, for controls drawn by Halflit.
 struct EdgeFocusRing: ViewModifier {
     let focused: Bool
     var radius: CGFloat = 8
+    @Environment(\.edgeFocusColor) private var color
 
     func body(content: Content) -> some View {
         content.overlay {
             if focused {
                 RoundedRectangle(cornerRadius: radius + 3, style: .continuous)
-                    .strokeBorder(Edge.focus, lineWidth: 3)
+                    .strokeBorder(color ?? Edge.focus, lineWidth: 3)
                     .padding(-3)
             }
         }

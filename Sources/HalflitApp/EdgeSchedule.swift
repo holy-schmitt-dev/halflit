@@ -93,7 +93,7 @@ extension AppModel {
 
     /// Adds a rule that is off, so nothing switches while it is set up, and returns its id.
     func addDraftRule() -> UUID? {
-        var draft = RuleDraft(newWith: SchedulerCore.Scene(appearance: .light))
+        var draft = RuleDraft(newWith: look(.light))
         draft.when = .time
         draft.time = LocalTime(hour: 9, minute: 0)
         draft.days = .weekends
@@ -225,7 +225,7 @@ struct EdgeScheduleSection: View {
     private func list(_ rules: [Rule], current: Rule?) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(rules) { rule in
-                EdgeRuleRow(rule: rule, time: model.timeToday(of: rule), isSelected: rule.id == current?.id,
+                EdgeRuleRow(rule: rule, title: model.title(of: rule), time: model.timeToday(of: rule), isSelected: rule.id == current?.id,
                             setEnabled: { model.setRuleEnabled($0, forRule: rule.id) },
                             select: { selected = rule.id })
             }
@@ -371,6 +371,8 @@ struct ScheduleField: View {
 /// One rule: a disc that turns it on or off, and its name, time and days, which select it.
 struct EdgeRuleRow: View {
     let rule: Rule
+    /// "Dark" for a rule that switches to a look, else what it sets.
+    let title: String
     let time: LocalTime?
     let isSelected: Bool
     let setEnabled: (Bool) -> Void
@@ -382,7 +384,6 @@ struct EdgeRuleRow: View {
     private enum Part { case toggle, row }
 
     var body: some View {
-        let title = StatusText.summary(rule.scene)
         let clock = time.map(StatusText.clock) ?? "No time today"
         let days = RuleDraft.daysText(rule.days)
         HStack(spacing: 12) {
@@ -486,7 +487,7 @@ private struct RuleCardContent: View {
         let draft = RuleDraft(rule: rule)
         VStack(alignment: .leading, spacing: 20) {
             HStack(alignment: .firstTextBaseline, spacing: 16) {
-                Text(StatusText.summary(rule.scene))
+                Text(sceneChoices.first { $0.scene == rule.scene }?.name ?? StatusText.summary(rule.scene))
                     .font(Edge.display(28))
                     .tracking(Edge.displayTracking(28, em: -0.02))
                     .fixedSize(horizontal: false, vertical: true)

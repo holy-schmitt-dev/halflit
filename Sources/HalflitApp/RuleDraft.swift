@@ -148,7 +148,10 @@ struct RuleDraft: Hashable, Identifiable, Sendable {
     static func sceneChoices(quickScenes: [QuickScene], current: SchedulerCore.Scene) -> [QuickScene] {
         let known = quickScenes.filter { !$0.scene.isEmpty }
         guard !current.isEmpty, !known.contains(where: { $0.scene == current }) else { return known }
-        return [QuickScene(name: StatusText.summary(current), scene: current)] + known
+        // Names tell the choices apart, so the rule's own scene never shares one with a quick scene.
+        let summary = StatusText.summary(current)
+        let name = known.contains { $0.name == summary } ? "\(summary) (this rule)" : summary
+        return [QuickScene(name: name, scene: current)] + known
     }
 }
 

@@ -30,7 +30,7 @@ _Screenshots (light and dark) will be added before the first release._
 | Feature | How it works | Status |
 |---|---|---|
 | Schedule (fixed times, sun offsets, weekdays, time zones, daylight saving, polar day and night) | Pure Swift, offline solar math | Built and unit tested |
-| Menu bar popover, Schedule window, day strip | SwiftUI | Built. In the Schedule window rules can be added, edited (scene, time or sun event, offset, weekdays), turned on and off, deleted and moved along the day strip. The popover has Light, Dark and Auto and a pause menu. Quick scenes are still edited in `config.json` |
+| Menu bar popover, Schedule window, day strip | SwiftUI | Built. In the Schedule window rules can be added, edited (scene, time or sun event, offset, weekdays), turned on and off, deleted and moved along the day strip. The popover has Light, Dark and Auto and a pause menu. Looks sets what Light and Dark switch: Night Shift warmth, brightness, True Tone, wallpaper, and Terminal, VS Code and Cursor themes. Other scenes are still edited in `config.json` |
 | Location | Approximate location from macOS (optional), a built-in city list, typed coordinates, or a guess from your time zone | Built. The permission prompt from a menu bar app is unverified on hardware (S5) |
 | Light and dark mode | Asks System Events to switch (public, scriptable) | Built, unverified on hardware (S4) |
 | Wallpaper pair | `NSWorkspace` desktop picture per display (public) | Built, unverified on hardware (S3). Changes the current Space only. Dynamic and Aerial wallpapers cannot be set this way |
@@ -82,7 +82,7 @@ Night Shift, True Tone, display brightness and the keyboard backlight have no pu
 - **A separate helper process.** Those calls run in an XPC helper, so a crash there cannot take down the app or its schedule. The helper accepts connections only from Halflit itself.
 - **Checked before use.** Each feature reports one of available, not yet tested on this macOS build, unavailable or stopped. No macOS build has passed the hardware check yet, so today the best a feature can report is "not yet tested on this macOS version".
 - **Read back after every change.** After each change the helper reads the value back for up to one second and tries once more. If the value did not stick, the feature is marked as stopped and Halflit does not report success. Values read back are range checked.
-- **An off switch per feature.** In the Schedule window, under Displays and features, each of the four has its own switch. Turned off, Halflit makes no call for it at all. The setting is saved in `config.json` as `disabledPrivateFeatures`.
+- **An off switch per feature.** In the Schedule window, under Settings, each of the four that your Mac has gets its own switch. Turned off, Halflit makes no call for it at all. The setting is saved in `config.json` as `disabledPrivateFeatures`.
 - **Everything else keeps working.** The schedule, light and dark mode, wallpaper, app themes and the guard do not depend on the helper.
 
 `halflit doctor` prints your macOS version and the state of each of these features, for bug reports. It does not include your location, file paths or scene names.

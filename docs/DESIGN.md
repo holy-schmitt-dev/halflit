@@ -4,7 +4,7 @@ The day is one flat field: yellow when light, ink when dark. You drag the edge b
 
 This replaces the earlier Liquid Glass direction. The approved design sources are in `docs/design/`: `HANDOFF.md` is the brief, and each `.dc.html` file is the exact source for one screen. `docs/SPEC.md` still governs behavior.
 
-The popover, the window's frame and its Schedule section follow this file. Until the later build steps land, the Looks, Hold and Settings sections still draw with the older Liquid Glass components (`Glass.swift` and the older `Theme` tokens). Those stay only so the sections keep working; new work follows this file.
+The popover and every section of the window follow this file. `Glass.swift`, `RuleChip.swift`, `MiniDayStrip` and the older `Theme` tokens are left over from the earlier direction and no screen draws with them; do not use them in new work.
 
 ## Principles
 1. **The edge is the control.** The day field shows the day from midnight to midnight. The sun fill runs from the Light rule to the Dark rule, and dragging either edge moves that rule, snapping to 5 minutes. Left and right arrow keys move a focused edge 5 minutes. Moving a solar rule changes its offset and keeps its anchor.
@@ -33,8 +33,8 @@ The popover, the window's frame and its Schedule section follow this file. Until
 - **Day field:** x is the time of day, 0 to 24 h. The sun fill runs from the Light rule to the Dark rule, with the solar elevation curve over it, drawn from the `SchedulerCore` solar math, and a white dot at now.
 - **Edge handle:** a 10 by 36 pt white bar with a 3 pt ink outline, in a 44 pt wide hit area. Drag to move a rule, snapping to 5 minutes; arrow keys move it 5 minutes.
 - **Phase buttons:** Light is a full sun disc, Auto a half-lit disc, Dark a night disc. The selected one gets an outer ring and a heavier label.
-- **Disc toggle:** filled is on, outline is off. Exposed to accessibility as a toggle.
-- **Bar slider:** 20 rising bars in 5% steps, adjustable by keyboard and VoiceOver.
+- **Disc toggle:** a filled sun disc is on, an outline is off. Exposed to accessibility as a toggle.
+- **Bar slider:** 20 rising bars in 5% steps, adjustable by keyboard and VoiceOver. A drag is saved once, on release. "Not set" lights no bars and leaves the Mac's own value alone.
 - **Word picker:** plain words; the selected one is heavier with a 3 pt underline.
 
 ## Popover
@@ -46,6 +46,13 @@ Three extra states, as in `docs/design/States.dc.html`:
 - **After dark:** the main layout in the dark appearance, with "Light in" and the time until light.
 
 Behaviors the design does not draw stay reachable and use the same controls: the other pause lengths, quick scenes other than Light and Dark, notices, action outcomes, errors, location permission states, and Quit.
+
+## Looks, Hold and Settings
+Laid out as in `docs/design/Looks.dc.html`, `Hold.dc.html` and `Settings.dc.html`. Columns stack in a narrow window.
+
+- **Looks:** a sun half and a night half, the same whatever the Mac shows now, so on the sun half focus rings are ink. They edit the quick scenes named Light and Dark. A rule that switches to a look follows its edits. A small cross takes a setting out of a look. Only display features this Mac has, and apps it has, get a control. The mountains are a placeholder until a wallpaper is chosen. Theme names are typed, because Halflit does not read the other apps' lists.
+- **Hold:** the striped example is one image to VoiceOver. A maximum hold that was edited by hand is added to the choices.
+- **Settings:** the last location chosen wins, so picking a city or typing coordinates stops using the Mac's location. A display feature this Mac does not have shows why and has no switch.
 
 ## Menu bar glyphs
 As in `docs/design/Marks.dc.html`: an outlined circle with the right half filled for light, the left half filled for dark, two pause bars for paused, and a small dot for held. Drawn as a template image so the menu bar tints it. The app icon is a later step.
