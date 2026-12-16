@@ -30,7 +30,7 @@ _Screenshots (light and dark) will be added before the first release._
 | Feature | How it works | Status |
 |---|---|---|
 | Schedule (fixed times, sun offsets, weekdays, time zones, daylight saving, polar day and night) | Pure Swift, offline solar math | Built and unit tested |
-| Menu bar popover, Schedule window, day strip | SwiftUI | Built. Rules can be turned on and off and moved along the day strip. Other rule edits are made in `config.json` for now |
+| Menu bar popover, Schedule window, day strip | SwiftUI | Built. In the Schedule window rules can be added, edited (scene, time or sun event, offset, weekdays), turned on and off, deleted and moved along the day strip. The popover has Light, Dark and Auto and a pause menu. Quick scenes are still edited in `config.json` |
 | Location | Approximate location from macOS (optional), a built-in city list, typed coordinates, or a guess from your time zone | Built. The permission prompt from a menu bar app is unverified on hardware (S5) |
 | Light and dark mode | Asks System Events to switch (public, scriptable) | Built, unverified on hardware (S4) |
 | Wallpaper pair | `NSWorkspace` desktop picture per display (public) | Built, unverified on hardware (S3). Changes the current Space only. Dynamic and Aerial wallpapers cannot be set this way |

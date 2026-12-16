@@ -47,13 +47,13 @@ struct ScheduleWindow: View {
             TimelineView(.everyMinute) { _ in
                 let strip = model.dayStrip()
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: Theme.Space.l) {
                         Text((section ?? .schedule).rawValue)
                             .font(Theme.title)
                             .accessibilityAddTraits(.isHeader)
                         detail(section ?? .schedule, strip: strip, sky: strip.sky(at: strip.nowFraction))
                     }
-                    .padding(20)
+                    .padding(Theme.Space.xl)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
@@ -77,24 +77,43 @@ struct ScheduleWindow: View {
     }
 }
 
-/// A titled glass pane.
-private struct Pane<Content: View>: View {
+/// A titled glass pane, with an optional control at the right of its title.
+private struct Pane<Accessory: View, Content: View>: View {
     let title: String?
     let sky: SRGBColor?
-    @ViewBuilder let content: Content
+    let accessory: Accessory
+    let content: Content
+
+    init(title: String?, sky: SRGBColor?, @ViewBuilder accessory: () -> Accessory,
+         @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.sky = sky
+        self.accessory = accessory()
+        self.content = content()
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
             if let title {
-                Text(title)
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
-                    .accessibilityAddTraits(.isHeader)
+                HStack(spacing: Theme.Space.s) {
+                    Text(title)
+                        .font(Theme.label)
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    accessory
+                }
             }
             content
         }
-        .padding(16)
+        .padding(Theme.Space.l)
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassSurface(.pane, radius: Theme.Radius.pane, tint: sky)
+    }
+}
+
+extension Pane where Accessory == EmptyView {
+    init(title: String?, sky: SRGBColor?, @ViewBuilder content: () -> Content) {
+        self.init(title: title, sky: sky, accessory: { EmptyView() }, content: content)
     }
 }
 
@@ -105,40 +124,95 @@ private struct ScheduleSection: View {
     let strip: DayStripModel
     let sky: SRGBColor?
 
+    /// The rule in the editor sheet.
+    @State private var editing: RuleDraft?
+
     var body: some View {
         if !model.hasRules { FirstRunCard { model.addStarterRules() } }
-        if let outcome = model.outcome { OutcomeView(outcome: outcome) { $0.open() } }
-        Pane(title: nil, sky: sky) {
+        if let outcome = model.outcome { OutcomeView(outcome: outcome) { model.perform($0) } }
+        Pane(title: "Today", sky: sky) {
             DayStrip(strip: strip) { id, trigger in model.setTrigger(trigger, forRule: id) }
-            Text("Drag a rule along the strip, or select it and press the Left and Right Arrow keys, to move it by 5 minutes. Hover over the sky to see what the schedule wants at that time. Nothing changes on your Mac until a rule's time comes.")
-                .quietText()
-                .fixedSize(horizontal: false, vertical: true)
+                .help("Drag a rule, or select it and press the Left or Right Arrow key, to move it by 5 minutes. Hover over the sky to preview the schedule at that time; nothing changes until a rule's time comes.")
+            Text("Drag a rule to move it. Hover to preview.")
+                .quietText(Theme.caption)
         }
-        Pane(title: "Rules", sky: sky) {
+        Pane(title: "Rules", sky: sky, accessory: {
+            Button("Add Rule…", systemImage: "plus") { editing = RuleDraft(newWith: newRuleScene) }
+                .buttonStyle(.glass)
+                .accessibilityLabel("Add a rule")
+        }) {
             if model.config.schedule.rules.isEmpty {
-                Text("No rules yet. Halflit does not change anything until you add one.")
+                Text("No rules yet. Nothing changes until you add one.")
+                    .quietText()
             } else {
                 ForEach(model.config.schedule.rules) { rule in
-                    Toggle(isOn: Binding(get: { rule.isEnabled }, set: { model.setRuleEnabled($0, forRule: rule.id) })) {
-                        Text(StatusText.describe(rule))
-                            .monospacedDigit()
-                    }
-                    .accessibilityLabel("\(StatusText.describe(rule)), \(rule.isEnabled ? "on" : "off")")
-                    .padding(.vertical, 6)
-                    .padding(.horizontal, 10)
-                    .glassSurface(.pane, radius: Theme.Radius.row)
+                    RuleRow(rule: rule,
+                            setEnabled: { model.setRuleEnabled($0, forRule: rule.id) },
+                            edit: { editing = RuleDraft(rule: rule) },
+                            delete: { model.deleteRule(id: rule.id) })
                 }
             }
-            Text("Other rule changes are made in config.json in ~/Library/Application Support/Halflit/ for now.")
-                .quietText()
+        }
+        .sheet(item: $editing) { draft in
+            RuleEditor(draft: draft,
+                       sceneChoices: RuleDraft.sceneChoices(quickScenes: model.config.quickScenes, current: draft.scene),
+                       save: { model.saveRule($0) },
+                       delete: draft.isNew ? nil : { model.deleteRule(id: draft.id) })
         }
         LocationPane(model: model, sky: sky)
+    }
+
+    /// New rules start with Dark, or the first quick scene when there is no Dark.
+    private var newRuleScene: SchedulerCore.Scene {
+        let dark = SchedulerCore.Scene(appearance: .dark)
+        let scenes = model.config.quickScenes.map(\.scene).filter { !$0.isEmpty }
+        return scenes.first { $0 == dark } ?? scenes.first ?? dark
+    }
+}
+
+/// One rule: what it switches to, when, on which days, an on/off switch and Edit.
+private struct RuleRow: View {
+    let rule: Rule
+    let setEnabled: (Bool) -> Void
+    let edit: () -> Void
+    let delete: () -> Void
+
+    var body: some View {
+        let title = StatusText.summary(rule.scene)
+        let when = RuleDraft.whenText(rule)
+        HStack(spacing: Theme.Space.m) {
+            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                Text(title).font(Theme.label)
+                Text(when).quietText().monospacedDigit()
+            }
+            .opacity(rule.isEnabled ? 1 : 0.6)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(title), \(when)")
+            Spacer()
+            Button("Edit…", action: edit)
+                .buttonStyle(.glass)
+                .accessibilityLabel("Edit the \(title) rule")
+            Toggle("On", isOn: Binding(get: { rule.isEnabled }, set: { setEnabled($0) }))
+                .toggleStyle(.switch)
+                .tint(Theme.accent)
+                .labelsHidden()
+                .accessibilityLabel("\(title) rule, \(when)")
+                .accessibilityValue(rule.isEnabled ? "On" : "Off")
+        }
+        .padding(.vertical, Theme.Space.s)
+        .padding(.horizontal, Theme.Space.m)
+        .glassSurface(.pane, radius: Theme.Radius.row)
+        .contextMenu {
+            Button("Edit…", action: edit)
+            Button(rule.isEnabled ? "Turn Off" : "Turn On") { setEnabled(!rule.isEnabled) }
+            Divider()
+            Button("Delete", role: .destructive, action: delete)
+        }
+        .accessibilityAction(named: "Delete") { delete() }
     }
 }
 
 private struct LocationPane: View {
-    static let locationSettingsURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices")
-
     let model: AppModel
     let sky: SRGBColor?
     @State private var query = ""
@@ -147,29 +221,38 @@ private struct LocationPane: View {
     @State private var manualError: String?
 
     var body: some View {
+        let status = model.locationStatus
         Pane(title: "Location", sky: sky) {
-            LabeledContent("Using", value: model.locationDescription)
-                .monospacedDigit()
-                .accessibilityLabel("Location in use: \(model.locationDescription)")
-            if let banner = model.status().banner {
-                Label(banner, systemImage: "location").accessibilityLabel("Location notice: \(banner)")
-            }
-            Toggle("Use my approximate location", isOn: Binding(
-                get: { model.config.schedule.location.useSystemLocation },
-                set: { model.setUseSystemLocation($0) }
-            ))
-            .tint(Theme.accent)
-            Text("Used on this Mac only to calculate sunrise and sunset. Your location is never sent anywhere.")
-                .quietText()
-            if model.config.schedule.location.useSystemLocation, model.locationPermission == .denied {
-                Text("Location access is off for Halflit, so it uses your city, your coordinates or your time zone instead.")
-                if let url = Self.locationSettingsURL {
-                    Button("Open Location Services Settings") { NSWorkspace.shared.open(url) }
-                        .buttonStyle(.glass)
-                        .accessibilityLabel("Open Location Services settings")
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+                Image(systemName: Self.symbol(status.kind))
+                    .foregroundStyle(status.kind == .precise ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.secondary))
+                    .accessibilityHidden(true)
+                Text(status.text)
+                    .monospacedDigit()
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                if status.offersPreciseLocation {
+                    Button(SettingsFix.location.buttonTitle) { model.perform(.location) }
+                        .buttonStyle(.glassProminent)
+                        .accessibilityHint(SettingsFix.location.hint)
                 }
             }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Location: \(status.text)")
+            Text("Used on this Mac only, to calculate sunrise and sunset. Your location is never sent anywhere.")
+                .quietText(Theme.caption)
+            if model.config.schedule.location.useSystemLocation {
+                Toggle("Use this Mac's location", isOn: Binding(
+                    get: { model.config.schedule.location.useSystemLocation },
+                    set: { model.setUseSystemLocation($0) }
+                ))
+                .tint(Theme.accent)
+            }
 
+            Divider()
+            Text("Or pick a city or type coordinates")
+                .font(Theme.label)
+                .accessibilityAddTraits(.isHeader)
             TextField("City", text: $query, prompt: Text("Search cities"))
                 .textFieldStyle(.roundedBorder)
                 .accessibilityLabel("Search cities")
@@ -207,6 +290,15 @@ private struct LocationPane: View {
         }
     }
 
+    static func symbol(_ kind: LocationStatus.Kind) -> String {
+        switch kind {
+        case .precise: "location.fill"
+        case .approximate: "location"
+        case .denied: "location.slash"
+        case .none: "questionmark.circle"
+        }
+    }
+
     private func saveManual() {
         func number(_ text: String) -> Double? {
             Double(text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: "."))
@@ -230,11 +322,11 @@ private struct ScenesSection: View {
             Text("Quick scenes appear in the menu bar popover. Picking one applies it now and keeps it until the schedule's next switch.")
                 .quietText()
                 .fixedSize(horizontal: false, vertical: true)
-            if let outcome = model.outcome { OutcomeView(outcome: outcome) { $0.open() } }
+            if let outcome = model.outcome { OutcomeView(outcome: outcome) { model.perform($0) } }
             ForEach(model.config.quickScenes) { quick in
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(quick.name).font(.system(size: 13, weight: .semibold))
+                        Text(quick.name).font(Theme.label)
                         Text(StatusText.summary(quick.scene)).quietText()
                     }
                     Spacer()
@@ -242,7 +334,7 @@ private struct ScenesSection: View {
                         .buttonStyle(.glass)
                         .accessibilityLabel("Apply \(quick.name) now")
                 }
-                .padding(10)
+                .padding(Theme.Space.m)
                 .glassSurface(.pane, radius: Theme.Radius.row)
             }
         }
@@ -263,7 +355,7 @@ private struct FeaturesSection: View {
             ForEach(model.privateFeatures) { feature in
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(feature.name).font(.system(size: 13, weight: .semibold))
+                        Text(feature.name).font(Theme.label)
                         Label(Self.describe(feature.state), systemImage: Self.symbol(feature.state))
                             .quietText()
                     }
@@ -275,7 +367,7 @@ private struct FeaturesSection: View {
                         .labelsHidden()
                         .accessibilityLabel("Use \(feature.name)")
                 }
-                .padding(10)
+                .padding(Theme.Space.m)
                 .glassSurface(.ink, radius: Theme.Radius.row)
                 .accessibilityElement(children: .contain)
             }
@@ -327,7 +419,7 @@ private struct DevThemesSection: View {
                     Text(StatusText.describe(rule)).monospacedDigit()
                     Text(Self.themes(rule.scene.devThemes)).quietText()
                 }
-                .padding(10)
+                .padding(Theme.Space.m)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .glassSurface(.pane, radius: Theme.Radius.row)
                 .accessibilityElement(children: .combine)
@@ -417,7 +509,7 @@ private struct PrivacySection: View {
     var body: some View {
         Pane(title: nil, sky: sky) {
             Text("Halflit runs only on this Mac. It has no account, no analytics and makes no network requests.")
-            Text("Your rules, scenes and location choices are kept in config.json, and what Halflit needs after a restart in state.json, both in ~/Library/Application Support/Halflit/.")
+            Text("Your rules, scenes and location choices, and what Halflit needs after a restart, are kept in Halflit's folder in Application Support on this Mac.")
                 .quietText()
                 .fixedSize(horizontal: false, vertical: true)
             Text("Your location is used only to calculate sunrise and sunset, rounded to about 1 km, and never leaves this Mac.")

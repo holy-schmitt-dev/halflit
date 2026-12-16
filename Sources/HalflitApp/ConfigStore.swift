@@ -104,6 +104,27 @@ enum ConfigStoreError: Error, Equatable, CustomStringConvertible {
         }
     }
 
+    /// The same problem for the app's windows: no paths, and no file name except the kept-aside copy,
+    /// so the user can find it.
+    var message: String {
+        switch self {
+        case .unreadable(let file, let kept, let reason):
+            "\(Self.subject(file)) could not be read (\(reason)). " + Self.keptMessage(kept)
+        case .newerVersion(let file, _, let kept):
+            "\(Self.subject(file)) came from a newer version of Halflit. " + Self.keptMessage(kept)
+        case .wouldOverwrite(let file):
+            "\(Self.subject(file)) could not be saved, so the unreadable copy is not overwritten."
+        }
+    }
+
+    private static func subject(_ file: String) -> String {
+        file.hasPrefix("config") ? "Your settings" : "Halflit's saved state"
+    }
+
+    private static func keptMessage(_ kept: String?) -> String {
+        kept.map { "The old copy was kept as \($0) and Halflit is using default settings." } ?? "The old copy was left in place."
+    }
+
     private static func keptNote(_ kept: String?) -> String {
         kept.map { "It was kept as \($0) and Halflit is using default settings." }
             ?? "It was left in place and will not be overwritten."

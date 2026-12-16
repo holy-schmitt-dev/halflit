@@ -2,70 +2,127 @@ import HalflitHooks
 import SchedulerCore
 import SwiftUI
 
-/// The popover's content (docs/DESIGN.md "One loud thing"): the next switch is the headline, everything
-/// else is quiet. It is opened often, so it barely animates.
+/// The popover's content (docs/DESIGN.md "One loud thing"): a quiet "Dark now" line, the next switch as
+/// the headline, today's strip, then the controls. It is opened often, so it barely animates.
 struct SchedulePopover: View {
-    let status: PopoverStatus
+    /// "Dark now · Paused until 8:30 PM".
+    let nowLine: String
+    /// The SF Symbol for the current appearance.
+    let symbol: String
+    /// "Light at 7:02 AM, sunrise".
+    let nextHeadline: String
+    /// "Tomorrow, in 11 hours".
+    let nextDetail: String?
+    let isPaused: Bool
     let strip: DayStripModel
     let notices: [Notice]
     let outcome: ActionOutcome?
-    /// No rules yet: offer the starter schedule.
+    /// No rules yet: the first-run setup takes the headline's place.
     let showsFirstRun: Bool
-    let quickScenes: [QuickScene]
-    let setPaused: (Bool) -> Void
+    let appearanceMode: AppearanceMode
+    /// Quick scenes besides Light and Dark.
+    let otherScenes: [QuickScene]
+    let setAppearance: (AppearanceMode) -> Void
+    let pause: (PauseChoice) -> Void
+    let resume: () -> Void
     let pick: (QuickScene) -> Void
     let setUpSchedule: () -> Void
-    let openSettings: (SettingsFix) -> Void
+    let fix: (SettingsFix) -> Void
     let openSchedule: () -> Void
     let quit: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let sky = strip.sky(at: strip.nowFraction)
-        VStack(alignment: .leading, spacing: 12) {
-            // The one loud thing.
-            VStack(alignment: .leading, spacing: 6) {
-                Text(status.next)
-                    .font(Theme.headline)
-                    .monospacedDigit()
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityLabel("Next switch: \(status.next)")
-                    .accessibilityAddTraits(.isHeader)
-                MiniDayStrip(strip: strip)
-                HStack(spacing: 6) {
-                    Text(status.current)
-                        .accessibilityLabel("Current scene: \(status.current)")
-                    if let hold = status.hold {
-                        Text("·").accessibilityHidden(true)
-                        Text(hold).accessibilityLabel("Status: \(hold)")
-                    }
-                }
-                .quietText()
-            }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .glassSurface(.ink, radius: Theme.Radius.pane, tint: sky)
-            .animation(Theme.quietMotion(reduceMotion: reduceMotion), value: status)
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            header
 
-            if showsFirstRun { FirstRunCard(setUp: setUpSchedule) }
-
-            if let outcome { OutcomeView(outcome: outcome, openSettings: openSettings) }
+            if let outcome { OutcomeView(outcome: outcome, openSettings: fix) }
 
             ForEach(notices, id: \.self) { notice in
-                NoticeView(notice: notice, openSettings: openSettings)
+                NoticeView(notice: notice, isBanner: true, openSettings: fix)
             }
 
-            Toggle("Pause schedule", isOn: Binding(get: { status.isPaused }, set: { setPaused($0) }))
-                .toggleStyle(.switch)
-                .tint(Theme.accent)
-                .font(Theme.body)
-                .accessibilityHint("While paused, Halflit does not switch anything.")
+            controls
 
-            if !quickScenes.isEmpty {
-                GlassEffectContainer(spacing: 8) {
-                    HStack(spacing: 8) {
-                        ForEach(quickScenes) { quick in
+            Divider()
+
+            footer
+        }
+        .font(Theme.body)
+        .padding(Theme.Space.l)
+        .frame(width: Theme.popoverWidth, alignment: .leading)
+        .background {
+            // Command-Q quits while the popover has focus. The visible Quit is in the overflow menu.
+            Button("Quit Halflit", action: quit)
+                .keyboardShortcut("q")
+                .opacity(0)
+                .frame(width: 0, height: 0)
+                .accessibilityHidden(true)
+        }
+    }
+
+    // MARK: Header: now, the one loud thing, today
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            Label {
+                Text(nowLine).monospacedDigit()
+            } icon: {
+                Image(systemName: symbol)
+            }
+            .font(Theme.label)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(nowLine)
+
+            if showsFirstRun {
+                FirstRunCard(setUp: setUpSchedule, isEmbedded: true)
+            } else {
+                VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                    Text(nextHeadline)
+                        .font(Theme.headline)
+                        .monospacedDigit()
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let nextDetail {
+                        Text(nextDetail).quietText().monospacedDigit()
+                    }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Next switch: \(nextHeadline)" + (nextDetail.map { ". \($0)" } ?? ""))
+                .accessibilityAddTraits(.isHeader)
+            }
+
+            MiniDayStrip(strip: strip)
+                .padding(.top, Theme.Space.xs)
+        }
+        .padding(Theme.Space.l)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassSurface(.ink, radius: Theme.Radius.pane, tint: strip.sky(at: strip.nowFraction))
+        .animation(Theme.quietMotion(reduceMotion: reduceMotion), value: nextHeadline)
+        .animation(Theme.quietMotion(reduceMotion: reduceMotion), value: nowLine)
+    }
+
+    // MARK: Controls
+
+    private var controls: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            Picker("Appearance", selection: Binding(get: { appearanceMode }, set: { setAppearance($0) })) {
+                ForEach(AppearanceMode.allCases) { mode in
+                    Text(mode.title)
+                        .tag(mode)
+                        .help(mode.help)
+                        .accessibilityHint(mode.help)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .accessibilityLabel("Appearance")
+            .accessibilityHint("Light and Dark switch now and stay until the next switch. Auto follows the schedule.")
+
+            if !otherScenes.isEmpty {
+                GlassEffectContainer(spacing: Theme.Space.s) {
+                    HStack(spacing: Theme.Space.s) {
+                        ForEach(otherScenes) { quick in
                             Button(quick.name) { pick(quick) }
                                 .buttonStyle(.glass)
                                 .accessibilityLabel("Switch to \(quick.name) now")
@@ -75,37 +132,78 @@ struct SchedulePopover: View {
                 }
             }
 
-            HStack {
-                Button("Open Schedule…", action: openSchedule)
-                    .buttonStyle(.glassProminent)
-                    .keyboardShortcut(",")
-                    .accessibilityLabel("Open Schedule window")
+            HStack(spacing: Theme.Space.s) {
+                Label(isPaused ? "Schedule paused" : "Schedule on",
+                      systemImage: isPaused ? "pause.circle" : "clock")
+                    .quietText()
                 Spacer()
-                Button("Quit", action: quit)
+                if isPaused {
+                    Button("Resume", action: resume)
+                        .buttonStyle(.glass)
+                        .accessibilityLabel("Resume the schedule")
+                        .accessibilityHint("Applies what the schedule wants now.")
+                } else {
+                    Menu {
+                        ForEach(PauseChoice.allCases) { choice in
+                            Button(choice.title) { pause(choice) }
+                        }
+                    } label: {
+                        Label("Pause", systemImage: "pause")
+                    }
+                    .menuStyle(.button)
                     .buttonStyle(.glass)
-                    .keyboardShortcut("q")
-                    .accessibilityLabel("Quit Halflit")
+                    .fixedSize()
+                    .accessibilityLabel("Pause the schedule")
+                    .accessibilityHint("Choose how long. While paused, Halflit does not switch anything.")
+                }
             }
         }
-        .font(Theme.body)
-        .padding(14)
-        .frame(width: 320, alignment: .leading)
+    }
+
+    // MARK: Footer
+
+    private var footer: some View {
+        HStack(spacing: Theme.Space.s) {
+            Button("Open Schedule…", action: openSchedule)
+                .buttonStyle(.glass)
+                .keyboardShortcut(",")
+                .accessibilityLabel("Open Schedule window")
+            Spacer()
+            Menu {
+                Button("Open Schedule…", action: openSchedule)
+                Divider()
+                Button("Quit Halflit", action: quit)
+                    .keyboardShortcut("q")
+            } label: {
+                Image(systemName: "ellipsis")
+                    .accessibilityHidden(true)
+            }
+            .menuStyle(.button)
+            .menuIndicator(.hidden)
+            .buttonStyle(.glass)
+            .fixedSize()
+            .help("More")
+            .accessibilityLabel("More")
+            .accessibilityHint("Open Schedule or quit Halflit.")
+        }
     }
 }
 
-/// A notice that wraps to as many lines as it needs. One with a fix, or one that reports a failed
-/// action, is a banner with a button that opens the System Settings pane that fixes it.
+/// A notice that wraps to as many lines as it needs, never truncated. One with a fix, or one that
+/// reports a failed action, is a banner with a button for the fix.
 struct NoticeView: View {
     let notice: Notice
     var isBanner: Bool?
     let openSettings: (SettingsFix) -> Void
 
     var body: some View {
-        let content = VStack(alignment: .leading, spacing: 8) {
+        let content = VStack(alignment: .leading, spacing: Theme.Space.s) {
             Label {
-                Text(notice.text).fixedSize(horizontal: false, vertical: true)
+                Text(notice.text)
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
             } icon: {
-                Image(systemName: "exclamationmark.triangle")
+                Image(systemName: notice.fix == .location ? "location" : "exclamationmark.triangle")
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Notice: \(notice.text)")
@@ -113,13 +211,13 @@ struct NoticeView: View {
                 Button(fix.buttonTitle) { openSettings(fix) }
                     .buttonStyle(.glass)
                     .accessibilityLabel(fix.buttonTitle)
-                    .accessibilityHint("Opens System Settings.")
+                    .accessibilityHint(fix.hint)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         if isBanner ?? (notice.fix != nil) {
             content
-                .padding(10)
+                .padding(Theme.Space.m)
                 .glassSurface(.pane, radius: Theme.Radius.row)
         } else {
             content.quietText()
@@ -164,15 +262,17 @@ struct OutcomeView: View {
 }
 
 /// The first-run card: one tap adds Light at sunrise and Dark at sunset, every day.
+/// In the popover it sits inside the header card, so it has no surface of its own.
 struct FirstRunCard: View {
     let setUp: () -> Void
+    var isEmbedded = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let content = VStack(alignment: .leading, spacing: Theme.Space.s) {
             Text("Set up your schedule")
-                .font(.system(size: 13, weight: .semibold))
+                .font(isEmbedded ? Theme.headline : Theme.label)
                 .accessibilityAddTraits(.isHeader)
-            Text("Halflit does not change anything until your schedule has a rule. This adds two rules that run every day and switches to the right one now.")
+            Text("Nothing changes until your schedule has a rule. One tap adds two that run every day.")
                 .quietText()
                 .fixedSize(horizontal: false, vertical: true)
             Button("Light at sunrise, Dark at sunset", action: setUp)
@@ -180,9 +280,14 @@ struct FirstRunCard: View {
                 .accessibilityLabel("Add a Light at sunrise rule and a Dark at sunset rule")
                 .accessibilityHint("Runs every day and switches to the right one now.")
         }
-        .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassSurface(.pane, radius: Theme.Radius.row)
+        if isEmbedded {
+            content
+        } else {
+            content
+                .padding(Theme.Space.l)
+                .glassSurface(.pane, radius: Theme.Radius.pane)
+        }
     }
 }
 

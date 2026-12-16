@@ -9,17 +9,25 @@ struct MenuPopover: View {
 
     var body: some View {
         TimelineView(.everyMinute) { _ in
+            let next = model.nextSwitch
             SchedulePopover(
-                status: model.status(),
+                nowLine: model.nowLine,
+                symbol: model.currentAppearance == .dark ? "moon" : "sun.horizon",
+                nextHeadline: next.headline,
+                nextDetail: next.detail,
+                isPaused: model.status().isPaused,
                 strip: model.dayStrip(),
                 notices: model.notices,
                 outcome: model.outcome,
                 showsFirstRun: !model.hasRules,
-                quickScenes: model.config.quickScenes,
-                setPaused: { model.setPaused($0) },
+                appearanceMode: model.appearanceMode,
+                otherScenes: model.otherQuickScenes,
+                setAppearance: { model.setAppearanceMode($0) },
+                pause: { model.pause(choice: $0) },
+                resume: { model.setPaused(false) },
                 pick: { model.pick($0) },
                 setUpSchedule: { model.addStarterRules() },
-                openSettings: { $0.open() },
+                fix: { model.perform($0) },
                 openSchedule: { openWindow(id: ScheduleWindow.id) },
                 quit: { NSApplication.shared.terminate(nil) }
             )

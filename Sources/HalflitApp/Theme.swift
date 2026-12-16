@@ -37,6 +37,20 @@ struct Palette: Hashable, Sendable {
 }
 
 enum Theme {
+    // MARK: Spacing (a 4 pt scale; views use these instead of their own numbers)
+
+    enum Space {
+        static let xxs: CGFloat = 2
+        static let xs: CGFloat = 4
+        static let s: CGFloat = 8
+        static let m: CGFloat = 12
+        static let l: CGFloat = 16
+        static let xl: CGFloat = 20
+    }
+
+    /// The popover's width, close to the system's own menu bar popovers.
+    static let popoverWidth: CGFloat = 320
+
     // MARK: Radii (continuous corners)
 
     enum Radius {
@@ -80,8 +94,12 @@ enum Theme {
     /// SF Pro Rounded, heavy, for the one loud line.
     static let headline = Font.system(.title2, design: .rounded, weight: .heavy)
     static let title = Font.system(.title3, design: .rounded, weight: .bold)
+    /// Pane titles, rule names and the popover's "Dark now" line.
+    static let label = Font.system(size: 13, weight: .semibold, design: .rounded)
     static let body = Font.system(size: 13)
     static let caption = Font.system(size: 11)
+    /// Labels on glass chips over the sky.
+    static let chip = Font.system(size: 11, weight: .semibold, design: .rounded)
 
     // MARK: Motion
 
@@ -100,17 +118,18 @@ enum Theme {
 
 /// Secondary text: the system's vibrant secondary style over glass, or the tested token on solid surfaces.
 struct QuietText: ViewModifier {
+    var font = Theme.body
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
     func body(content: Content) -> some View {
         let solid = reduceTransparency || contrast == .increased
         content
-            .font(Theme.body)
+            .font(font)
             .foregroundStyle(solid ? AnyShapeStyle(Theme.secondaryInk) : AnyShapeStyle(.secondary))
     }
 }
 
 extension View {
-    func quietText() -> some View { modifier(QuietText()) }
+    func quietText(_ font: Font = Theme.body) -> some View { modifier(QuietText(font: font)) }
 }

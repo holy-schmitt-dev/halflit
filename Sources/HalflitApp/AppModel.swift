@@ -42,14 +42,24 @@ import SchedulerCore
 
 // MARK: - Notices and outcomes
 
-/// A System Settings pane that fixes a notice.
+/// What fixes a notice: a System Settings pane, or for location, asking macOS for it first.
 enum SettingsFix: Hashable, Sendable {
     case appearance, automation
+    /// Use this Mac's location: asks for permission, or opens Location Services when it is off.
+    case location
 
     var buttonTitle: String {
         switch self {
         case .appearance: "Open Appearance Settings"
         case .automation: "Open Automation Settings"
+        case .location: "Use Precise Location"
+        }
+    }
+
+    var hint: String {
+        switch self {
+        case .appearance, .automation: "Opens System Settings."
+        case .location: "Asks macOS for this Mac's location, or opens Location Services settings if it is off."
         }
     }
 
@@ -58,6 +68,7 @@ enum SettingsFix: Hashable, Sendable {
         switch self {
         case .appearance: URL(string: "x-apple.systempreferences:com.apple.Appearance-Settings.extension")
         case .automation: URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")
+        case .location: URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices")
         }
     }
 
@@ -160,7 +171,7 @@ struct ActionOutcome: Hashable, Sendable {
         let loadedState = store.loadState()
         self.store = store
         self.config = loadedConfig.value
-        self.loadProblems = [loadedConfig.error, loadedState.error].compactMap { $0?.description }
+        self.loadProblems = [loadedConfig.error, loadedState.error].compactMap { $0?.message }
         self.location = LocationProvider(fixer: fixer)
         self.loginItem = LoginItem(service: loginService)
         self.loginState = loginItem.state
@@ -266,7 +277,7 @@ struct ActionOutcome: Hashable, Sendable {
     /// The popover's notices: the location banner, load and save problems, then features that did not
     /// apply. Problems the action outcome already shows are left out.
     var notices: [Notice] {
-        let banner = status().banner.map { [Notice($0)] } ?? []
+        let banner = status().banner.map { [Notice($0, fix: .location)] } ?? []
         let shown = Set(outcome?.problems ?? [])
         return (banner + problemsToShow.map { Notice($0) } + applyProblems).filter { !shown.contains($0) }
     }
@@ -336,6 +347,80 @@ struct ActionOutcome: Hashable, Sendable {
 
     var hasRules: Bool { !config.schedule.rules.isEmpty }
 
+    /// The popover's quiet top line: "Dark now · Paused until 8:30 PM".
+    var nowLine: String {
+        let status = status()
+        let hold = status.isPaused ? PopoverText.paused(until: pauseEnd, now: now(), timeZone: timeZone()) : status.hold
+        return PopoverText.nowLine(appearance: currentAppearance, current: status.current, hold: hold)
+    }
+
+    /// The appearance in effect: the user's pick while it lasts, else what Halflit last applied, else
+    /// what the schedule wants.
+    var currentAppearance: Appearance? {
+        _ = revision
+        return runner.overrideAppearance(at: now()) ?? runner.state.lastApplied.appearance
+            ?? runner.lastStep?.state.scene.appearance
+    }
+
+    /// When the pause ends; nil for "until I resume" or when not paused.
+    var pauseEnd: Date? {
+        _ = revision
+        let pauses = runner.state.pauses
+        guard !pauses.isEmpty, !pauses.contains(where: { $0.until == nil }) else { return nil }
+        return pauses.compactMap(\.until).max()
+    }
+
+    /// The popover's loud line and the quiet line under it.
+    var nextSwitch: (headline: String, detail: String?) {
+        _ = revision
+        return PopoverText.nextSwitch(runner.lastStep?.state.next, rules: config.schedule.rules, now: now(),
+                                      timeZone: timeZone())
+    }
+
+    /// The segment the Light / Dark / Auto control shows.
+    var appearanceMode: AppearanceMode {
+        _ = revision
+        let setsAppearance = config.schedule.rules.contains { $0.isEnabled && $0.scene.appearance != nil }
+        return AppearanceMode.selected(override: runner.overrideAppearance(at: now()), scheduleSetsAppearance: setsAppearance,
+                                       applied: runner.state.lastApplied.appearance)
+    }
+
+    /// Light or Dark applies the quick scene of that name (or plain light or dark mode) until the next
+    /// switch. Auto drops the pick so the schedule decides again.
+    func setAppearanceMode(_ mode: AppearanceMode) {
+        switch mode {
+        case .light, .dark:
+            let appearance: Appearance = mode == .dark ? .dark : .light
+            let quick = config.quickScenes.first { $0.name == mode.title && $0.scene.appearance == appearance }
+            pick(quick ?? QuickScene(name: mode.title, scene: Scene(appearance: appearance)))
+        case .auto:
+            begin(runner.isPaused ? "Back on the schedule. It applies when you resume." : "Back on the schedule.",
+                  properties: nil)
+            runner.followSchedule()
+        }
+    }
+
+    /// Quick scenes other than plain Light and Dark, which the segmented control covers.
+    var otherQuickScenes: [QuickScene] {
+        config.quickScenes.filter { quick in
+            !AppearanceMode.allCases.contains { $0 != .auto && $0.title == quick.name }
+        }
+    }
+
+    /// Pauses from the popover's menu, with an outcome to show.
+    func pause(choice: PauseChoice) {
+        begin(choice.done, properties: [])
+        if !runner.pause(choice.length) {
+            actionProblems.append(Notice("The schedule could not be paused: no switch is coming."))
+        }
+    }
+
+    /// Opens the fix for a notice. Location first asks macOS, and opens its settings only when it is off.
+    func perform(_ fix: SettingsFix) {
+        guard fix == .location else { return fix.open() }
+        if usePreciseLocation() == .openSettings { fix.open() }
+    }
+
     // MARK: Schedule window
 
     func scheduleWindowOpened() { dock.windowOpened() }
@@ -360,6 +445,26 @@ struct ActionOutcome: Hashable, Sendable {
             location.fixer.requestPermission()
         } else {
             refreshLocation(force: true)
+        }
+    }
+
+    /// Where sunrise and sunset come from, for the Location pane.
+    var locationStatus: LocationStatus {
+        _ = revision
+        return LocationStatus.make(resolved: runner.location, settings: config.schedule.location,
+                                   permission: locationPermission)
+    }
+
+    /// "Use Precise Location": turns on this Mac's location and asks macOS for permission, or for a fix
+    /// when it is already allowed. When access is off it tells the caller to open Location Services.
+    @discardableResult
+    func usePreciseLocation() -> PreciseLocationStep {
+        let permission = location.permission
+        setUseSystemLocation(true)
+        switch permission {
+        case .notDetermined: return .askedPermission
+        case .allowed: return .locating
+        case .denied: return .openSettings
         }
     }
 
@@ -412,6 +517,33 @@ struct ActionOutcome: Hashable, Sendable {
         updated.schedule.rules[index] = rule
         save(updated)
         return true
+    }
+
+    /// Adds a rule, or replaces the rule with the same id. Returns false for an invalid rule.
+    @discardableResult
+    func saveRule(_ rule: Rule) -> Bool {
+        do { try rule.validate() } catch { return false }
+        guard !rule.days.isEmpty else { return false }
+        var updated = config
+        if let index = updated.schedule.rules.firstIndex(where: { $0.id == rule.id }) {
+            begin("Rule saved.", properties: nil)
+            updated.schedule.rules[index] = rule
+        } else {
+            begin("Rule added.", properties: nil)
+            updated.schedule.rules.append(rule)
+        }
+        save(updated)
+        if let configSaveError { actionProblems.insert(Notice(configSaveError), at: 0) }
+        return true
+    }
+
+    func deleteRule(id: UUID) {
+        guard config.schedule.rules.contains(where: { $0.id == id }) else { return }
+        begin("Rule deleted.", properties: nil)
+        var updated = config
+        updated.schedule.rules.removeAll { $0.id == id }
+        save(updated)
+        if let configSaveError { actionProblems.insert(Notice(configSaveError), at: 0) }
     }
 
     func setRuleEnabled(_ enabled: Bool, forRule id: UUID) {
@@ -494,7 +626,9 @@ struct ActionOutcome: Hashable, Sendable {
             try store.saveConfig(updated)
             configSaveError = nil
         } catch {
-            configSaveError = "\(ConfigStore.configName) could not be saved: \(error)"
+            // No file name or path in the window; the reason is in the error itself.
+            configSaveError = (error as? ConfigStoreError)?.message
+                ?? "Your settings could not be saved. Your changes apply until Halflit quits."
         }
         // The change takes effect for this session even if it could not be saved.
         config = updated

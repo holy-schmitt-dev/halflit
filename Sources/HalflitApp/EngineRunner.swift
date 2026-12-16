@@ -224,6 +224,21 @@ struct AppliedFeature: Hashable, Sendable {
         evaluate(.user)
     }
 
+    /// The user chose Auto: drop their picks and hand changes so the schedule decides again. Pauses
+    /// stay; the schedule's scene applies when they end.
+    func followSchedule() {
+        state.overrides = []
+        log.info("Following the schedule")
+        evaluate(.user)
+    }
+
+    /// The appearance the user picked or set by hand, while that lasts.
+    func overrideAppearance(at date: Date) -> Appearance? {
+        state.overrides.last { override in
+            override.scene.appearance != nil && (override.until[.appearance].map { date < $0 } ?? false)
+        }?.scene.appearance
+    }
+
     func noteLocationFix(at date: Date) {
         state.lastLocationFix = date
         persist()

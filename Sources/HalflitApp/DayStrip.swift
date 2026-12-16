@@ -31,6 +31,7 @@ struct DayStripModel: Sendable {
     let timeZone: TimeZone
     let location: Coordinate?
     let rules: [Rule]
+    let now: Date
     /// Empty when no location is known; the strip is then drawn plain.
     let samples: [SkySample]
     private(set) var chips: [StripChip] = []
@@ -39,6 +40,7 @@ struct DayStripModel: Sendable {
     init(rules: [Rule], location: Coordinate?, timeZone: TimeZone, now: Date) {
         let date = LocalDate(now, in: timeZone)
         self.date = date
+        self.now = now
         self.start = ZoneMath.instant(date, LocalTime(hour: 0, minute: 0), in: timeZone)
         self.end = ZoneMath.instant(date.adding(days: 1), LocalTime(hour: 0, minute: 0), in: timeZone)
         self.timeZone = timeZone
@@ -77,6 +79,27 @@ struct DayStripModel: Sendable {
     var summary: String {
         guard !chips.isEmpty else { return "No switches today" }
         return chips.map { "\($0.title) at \($0.time)" }.joined(separator: ", ")
+    }
+
+    /// What VoiceOver reads for the strip: "Now 8:00 PM. Light at 7:02 AM, Dark at 4:17 PM."
+    var accessibilitySummary: String {
+        "Now \(StatusText.clock(Self.localTime(of: now, in: timeZone))). \(summary)."
+    }
+
+    /// The hour labels along the strip (6 AM, 12 PM, 6 PM) and where they sit. A label closer than
+    /// `gap` to the now marker is left out, so the two do not overlap.
+    func hourMarks(avoidingNowBy gap: Double = 0) -> [(label: String, fraction: Double)] {
+        [6, 12, 18].compactMap { hour in
+            let fraction = fraction(of: ZoneMath.instant(date, LocalTime(hour: hour, minute: 0), in: timeZone))
+            guard abs(fraction - nowFraction) >= gap else { return nil }
+            return (Self.hourLabel(hour), fraction)
+        }
+    }
+
+    /// "6 AM", "12 PM", "12 AM".
+    static func hourLabel(_ hour: Int) -> String {
+        let wrapped = (hour % 24 + 24) % 24
+        return "\(wrapped % 12 == 0 ? 12 : wrapped % 12) \(wrapped < 12 ? "AM" : "PM")"
     }
 
     /// The sky color at a point of the strip, blended between samples.
@@ -209,7 +232,7 @@ struct DayStrip: View {
                             .onEnded { _ in scrub = nil })
                         .accessibilityElement()
                         .accessibilityLabel("Today's sky")
-                        .accessibilityValue(strip.summary)
+                        .accessibilityValue(strip.accessibilitySummary)
                     hourTicks(width: geo.size.width)
                     nowMarker(width: geo.size.width)
                     if let scrub { scrubMarker(scrub, width: geo.size.width) }
@@ -250,14 +273,13 @@ struct DayStrip: View {
     }
 
     private func hourTicks(width: CGFloat) -> some View {
-        ForEach([6, 12, 18], id: \.self) { hour in
-            let fraction = strip.fraction(of: ZoneMath.instant(strip.date, LocalTime(hour: hour, minute: 0), in: strip.timeZone))
-            Text(StatusText.clock(LocalTime(hour: hour, minute: 0)))
+        ForEach(strip.hourMarks(), id: \.label) { mark in
+            Text(mark.label)
                 .font(Theme.caption)
                 .monospacedDigit()
-                .foregroundStyle(ink(at: fraction))
+                .foregroundStyle(ink(at: mark.fraction))
                 .fixedSize()
-                .position(x: fraction * width, y: height - 10)
+                .position(x: mark.fraction * width, y: height - 10)
                 .accessibilityHidden(true)
         }
     }
@@ -336,29 +358,88 @@ struct DayStrip: View {
     }
 }
 
-/// A thin, read-only strip for the popover: today's sky and the now marker.
+/// The popover's read-only strip: today's sky, a marker and a label per rule, the now marker, and hour
+/// labels under it. VoiceOver reads it as one summary.
 struct MiniDayStrip: View {
     let strip: DayStripModel
 
+    static let height: CGFloat = 60
+    /// Chips closer than this share no row.
+    static let chipGap = 0.32
+
     var body: some View {
-        GeometryReader { geo in
-            ZStack(alignment: .leading) {
-                if strip.samples.isEmpty {
-                    Capsule().fill(Theme.base)
-                } else {
-                    Capsule().fill(LinearGradient(
-                        stops: strip.samples.map { Gradient.Stop(color: Theme.color($0.color), location: $0.fraction) },
-                        startPoint: .leading, endPoint: .trailing))
+        VStack(spacing: Theme.Space.xs) {
+            GeometryReader { geo in
+                let width = geo.size.width
+                let rows = MiniStripLayout.rows(strip.chips.map(\.fraction), minGap: Self.chipGap)
+                ZStack(alignment: .topLeading) {
+                    sky
+                    ForEach(Array(strip.chips.enumerated()), id: \.element.id) { index, chip in
+                        Rectangle()
+                            .fill(ink(at: chip.fraction).opacity(0.55))
+                            .frame(width: 1, height: Self.height)
+                            .position(x: chip.fraction * width, y: Self.height / 2)
+                    }
+                    nowMarker(width: width)
+                    ForEach(Array(strip.chips.enumerated()), id: \.element.id) { index, chip in
+                        RuleChip(chip: chip, sky: strip.sky(at: chip.fraction) ?? Palette.light.base, isFocused: false,
+                                 compact: true)
+                            .position(x: clamp(chip.fraction * width, 46, width - 46),
+                                      y: rows[index] == 0 ? 14 : Self.height - 14)
+                    }
                 }
-                Capsule()
-                    .fill(Theme.color(strip.sky(at: strip.nowFraction).map(Sky.ink(on:)) ?? .black))
-                    .frame(width: 3)
-                    .offset(x: strip.nowFraction * (geo.size.width - 3))
             }
+            .frame(height: Self.height)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
+
+            GeometryReader { geo in
+                let width = geo.size.width
+                ZStack(alignment: .topLeading) {
+                    ForEach(strip.hourMarks(avoidingNowBy: 0.1), id: \.label) { mark in
+                        Text(mark.label)
+                            .quietText(Theme.caption)
+                            .monospacedDigit()
+                            .fixedSize()
+                            .position(x: clamp(mark.fraction * width, 16, width - 16), y: 7)
+                    }
+                    Text("Now")
+                        .font(Theme.chip)
+                        .foregroundStyle(Theme.accent)
+                        .fixedSize()
+                        .position(x: clamp(strip.nowFraction * width, 14, width - 14), y: 7)
+                }
+            }
+            .frame(height: 14)
         }
-        .frame(height: 10)
-        .accessibilityElement()
-        .accessibilityLabel("Today's sky")
-        .accessibilityValue(strip.summary)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Today's schedule")
+        .accessibilityValue(strip.accessibilitySummary)
     }
+
+    @ViewBuilder private var sky: some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
+        if strip.samples.isEmpty {
+            shape.fill(Theme.base)
+        } else {
+            shape.fill(LinearGradient(
+                stops: strip.samples.map { Gradient.Stop(color: Theme.color($0.color), location: $0.fraction) },
+                startPoint: .leading, endPoint: .trailing))
+        }
+    }
+
+    private func nowMarker(width: CGFloat) -> some View {
+        let color = ink(at: strip.nowFraction)
+        return Capsule()
+            .fill(color)
+            .frame(width: 2.5, height: Self.height)
+            .overlay(alignment: .bottom) { Circle().fill(color).frame(width: 7, height: 7) }
+            .position(x: clamp(strip.nowFraction * width, 2, width - 2), y: Self.height / 2)
+    }
+
+    /// Black or white on the sky; the theme's ink on the plain strip drawn without a location.
+    private func ink(at fraction: Double) -> Color {
+        strip.sky(at: fraction).map { Theme.color(Sky.ink(on: $0)) } ?? Theme.ink
+    }
+
+    private func clamp(_ x: CGFloat, _ low: CGFloat, _ high: CGFloat) -> CGFloat { min(max(x, low), max(low, high)) }
 }

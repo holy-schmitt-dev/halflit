@@ -74,14 +74,20 @@ public enum StatusText {
     /// "Dark in 38 minutes (sunset - 20)", or "No switches scheduled".
     public static func next(_ transition: Transition?, rules: [Rule], now: Date) -> String {
         guard let transition else { return "No switches scheduled" }
+        let (title, rule) = headline(of: transition, rules: rules)
+        let trigger = rule.map { " (\(describe($0.trigger)))" } ?? ""
+        return "\(title) \(relative(from: now, to: transition.at))\(trigger)"
+    }
+
+    /// What a switch is named after ("Dark", or "Next switch") and the rule that causes it, if known.
+    public static func headline(of transition: Transition, rules: [Rule]) -> (title: String, rule: Rule?) {
         let primary = SceneProperty.allCases.first {
             transition.changedProperties.contains($0) && label(of: $0, in: transition.scene) != nil
         }
         let title = primary.flatMap { label(of: $0, in: transition.scene) } ?? "Next switch"
         let fired = rules.filter { transition.ruleIDs.contains($0.id) }
         let rule = fired.last { rule in primary.map { rule.scene.isSet($0) } ?? true } ?? fired.last
-        let trigger = rule.map { " (\(describe($0.trigger)))" } ?? ""
-        return "\(title) \(relative(from: now, to: transition.at))\(trigger)"
+        return (title, rule)
     }
 
     public static func label(of property: SceneProperty, in scene: Scene) -> String? {
