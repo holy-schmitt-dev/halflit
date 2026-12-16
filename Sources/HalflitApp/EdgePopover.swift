@@ -1,0 +1,324 @@
+import HalflitHooks
+import SchedulerCore
+import SwiftUI
+
+/// The menu bar popover in the "edge is the control" design (docs/design/Main.dc.html and
+/// States.dc.html): 360 pt wide, flat token colors, the countdown, the day field with draggable
+/// edges, the phase buttons and the split footer. First run and held switches use their own layouts.
+struct EdgePopover: View {
+    let model: AppModel
+    let openSchedule: () -> Void
+    let quit: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var scheme
+
+    private var layout: PopoverLayout {
+        PopoverHeadline.layout(hasRules: model.hasRules, isHeld: model.heldSwitch != nil)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            switch layout {
+            case .firstRun: firstRun
+            case .held: held
+            case .main: main
+            }
+            messages
+            extras
+        }
+        .font(Edge.body())
+        .foregroundStyle(Edge.text)
+        .frame(width: Edge.popoverWidth, alignment: .leading)
+        .background(Edge.background)
+        .animation(Edge.motion(reduceMotion: reduceMotion), value: layout)
+        .background {
+            // Command-Q quits while the popover has focus. The visible Quit is in the row below.
+            Button("Quit Halflit", action: quit)
+                .keyboardShortcut("q")
+                .opacity(0)
+                .frame(width: 0, height: 0)
+                .accessibilityHidden(true)
+        }
+    }
+
+    // MARK: Main (Main.dc.html; after dark it is the same layout in the dark appearance)
+
+    private var main: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            headlineBlock(model.popoverHeadline, bigSize: Edge.popoverCountdown, bigLine: 80, topPadding: 24)
+            dayField
+            PhaseButtons(selection: model.appearanceMode) { model.setAppearanceMode($0) }
+                .padding(.horizontal, 24)
+                .padding(.top, 24)
+                .padding(.bottom, 20)
+            footer
+        }
+    }
+
+    private var footer: some View {
+        let paused = model.status().isPaused
+        return HStack(spacing: 0) {
+            Group {
+                if paused {
+                    Button("Resume") { model.setPaused(false) }
+                        .buttonStyle(FooterButtonStyle(filled: true))
+                        .accessibilityLabel("Resume the schedule")
+                        .accessibilityHint("Applies what the schedule wants now.")
+                } else {
+                    pauseMenu(label: "Pause until next", primary: .untilNextSwitch)
+                }
+            }
+            .overlay(alignment: .trailing) { Rectangle().fill(divider).frame(width: 1) }
+            Button("Open schedule", action: openSchedule)
+                .buttonStyle(FooterButtonStyle(filled: false))
+                .keyboardShortcut(",")
+                .accessibilityLabel("Open Schedule window")
+        }
+        .overlay(alignment: .top) { Rectangle().fill(divider).frame(height: 1) }
+    }
+
+    /// "Pause until next" pauses until the next switch on click; the other lengths are in its menu.
+    private func pauseMenu(label: String, primary: PauseChoice) -> some View {
+        Menu {
+            ForEach(PauseChoice.allCases) { choice in
+                Button(choice.title) { model.pause(choice: choice) }
+            }
+        } label: {
+            Text(label)
+        } primaryAction: {
+            model.pause(choice: primary)
+        }
+        .menuStyle(.button)
+        .buttonStyle(FooterButtonStyle(filled: false))
+        .menuIndicator(.hidden)
+        .accessibilityLabel("Pause the schedule")
+        .accessibilityHint("Pauses until the next switch. Open the menu to choose another length.")
+    }
+
+    // MARK: First run (States.dc.html)
+
+    private var firstRun: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Welcome to Halflit")
+                    .font(Edge.body(14, .medium))
+                    .foregroundStyle(secondary)
+                Text("Split your day")
+                    .font(Edge.display(42))
+                    .tracking(Edge.displayTracking(42))
+                    .padding(.top, 2)
+                    .accessibilityAddTraits(.isHeader)
+                Text("Nothing changes until your schedule has a rule. One tap adds two that run every day.")
+                    .padding(.top, 6)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(EdgeInsets(top: 24, leading: 24, bottom: 20, trailing: 24))
+
+            DayField(layout: model.dayField(), nightColor: Edge.nightField, isFirstRun: true)
+
+            VStack(spacing: 8) {
+                Button("Light at sunrise, dark at sunset") { model.addStarterRules() }
+                    .buttonStyle(PillButtonStyle())
+                    .accessibilityLabel("Add a Light at sunrise rule and a Dark at sunset rule")
+                    .accessibilityHint("Runs every day and switches to the right one now.")
+                Button("Make my own", action: openSchedule)
+                    .buttonStyle(PlainEdgeButtonStyle())
+                    .frame(maxWidth: .infinity)
+                    .accessibilityLabel("Make my own schedule")
+                    .accessibilityHint("Opens the Schedule window.")
+            }
+            .padding(EdgeInsets(top: 20, leading: 24, bottom: 24, trailing: 24))
+        }
+    }
+
+    // MARK: Held (States.dc.html)
+
+    private var held: some View {
+        let field = model.dayField()
+        let target = model.runner.lastStep?.state.scene.appearance
+        let due = target == .light ? field.light?.fraction : field.dark?.fraction
+        return VStack(alignment: .leading, spacing: 0) {
+            headlineBlock(model.popoverHeadline, bigSize: 60, bigLine: 64, topPadding: 24)
+            DayField(layout: field, nightColor: Edge.nightField, heldDue: due,
+                     move: { model.moveEdge($0, to: $1) }, nudge: { model.nudgeEdge($0, byMinutes: $1) })
+            VStack(spacing: 8) {
+                Button(model.heldActionTitle) { model.applyHeldAnyway() }
+                    .buttonStyle(PillButtonStyle())
+                    .accessibilityHint("Applies the held switch now, even though the interruption continues.")
+                if model.status().isPaused {
+                    Button("Resume") { model.setPaused(false) }.buttonStyle(PlainEdgeButtonStyle())
+                } else {
+                    pauseMenu(label: "Pause until next", primary: .untilNextSwitch)
+                }
+            }
+            .padding(EdgeInsets(top: 20, leading: 24, bottom: 24, trailing: 24))
+        }
+    }
+
+    // MARK: Shared pieces
+
+    private func headlineBlock(_ headline: PopoverHeadline, bigSize: CGFloat, bigLine: CGFloat,
+                               topPadding: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(headline.kicker)
+                .font(Edge.body(14, .medium))
+                .foregroundStyle(secondary)
+            Text(headline.big)
+                .font(Edge.display(headline.bigIsCountdown ? bigSize : min(bigSize, 60)))
+                .tracking(Edge.displayTracking(bigSize, em: bigSize >= 76 ? -0.055 : -0.05))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .frame(minHeight: bigLine, alignment: .leading)
+            if let detail = headline.detail {
+                Text(detail)
+                    .monospacedDigit()
+                    .padding(.top, 6)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(EdgeInsets(top: topPadding, leading: 24, bottom: 20, trailing: 24))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([headline.kicker, headline.big, headline.detail].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private var dayField: some View {
+        DayField(layout: model.dayField(), move: { model.moveEdge($0, to: $1) },
+                 nudge: { model.nudgeEdge($0, byMinutes: $1) })
+    }
+
+    /// Notices, action outcomes and errors, which the design does not draw.
+    @ViewBuilder private var messages: some View {
+        let outcome = model.outcome
+        let notices = model.notices
+        if outcome != nil || !notices.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                if let outcome { EdgeOutcomeView(outcome: outcome, openSettings: { model.perform($0) }) }
+                ForEach(notices, id: \.self) { notice in
+                    EdgeNoticeView(notice: notice, openSettings: { model.perform($0) })
+                }
+            }
+            .padding(.horizontal, 24)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .top) { Rectangle().fill(divider).frame(height: 1) }
+        }
+    }
+
+    /// Quick scenes other than Light and Dark, and Quit.
+    private var extras: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if !model.otherQuickScenes.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 20) {
+                        ForEach(model.otherQuickScenes) { quick in
+                            Button(quick.name) { model.pick(quick) }
+                                .buttonStyle(PlainEdgeButtonStyle())
+                                .accessibilityLabel("Switch to \(quick.name) now")
+                                .accessibilityHint("Keeps it until the schedule's next switch.")
+                        }
+                    }
+                    .padding(.horizontal, 24)
+                }
+            }
+            HStack {
+                Spacer()
+                Button("Quit", action: quit)
+                    .buttonStyle(PlainEdgeButtonStyle())
+                    .accessibilityLabel("Quit Halflit")
+            }
+            .padding(.horizontal, 24)
+        }
+        .overlay(alignment: .top) { Rectangle().fill(divider).frame(height: 1) }
+    }
+
+    private var secondary: Color { Edge.secondaryText(contrast: contrast, scheme: scheme) }
+    private var divider: Color { Edge.divider(contrast: contrast, scheme: scheme) }
+}
+
+/// A footer half: 56 pt tall, semibold, filled with ink when it is the "Resume" state.
+struct FooterButtonStyle: ButtonStyle {
+    let filled: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(Edge.body(14, .semibold))
+            .foregroundStyle(filled ? Edge.background : Edge.text)
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .background(filled ? Edge.text : Color.clear)
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.75 : 1)
+    }
+}
+
+/// A notice in the new style: flat, with a divider outline when it carries a fix.
+struct EdgeNoticeView: View {
+    let notice: Notice
+    let openSettings: (SettingsFix) -> Void
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label {
+                Text(notice.text).fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: notice.fix == .location ? "location" : "exclamationmark.triangle")
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Notice: \(notice.text)")
+            if let fix = notice.fix {
+                Button(fix.buttonTitle) { openSettings(fix) }
+                    .buttonStyle(PlainEdgeButtonStyle())
+                    .accessibilityLabel(fix.buttonTitle)
+                    .accessibilityHint(fix.hint)
+            }
+        }
+        .font(Edge.body())
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(notice.fix == nil ? 0 : 12)
+        .overlay {
+            if notice.fix != nil {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(Edge.divider(contrast: contrast, scheme: scheme), lineWidth: contrast == .increased ? 2 : 1)
+            }
+        }
+    }
+}
+
+/// The last action's outcome in the new style.
+struct EdgeOutcomeView: View {
+    let outcome: ActionOutcome
+    let openSettings: (SettingsFix) -> Void
+
+    var body: some View {
+        Group {
+            if outcome.succeeded {
+                Label {
+                    Text(outcome.done).fixedSize(horizontal: false, vertical: true)
+                } icon: {
+                    Image(systemName: "checkmark.circle")
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Done: \(outcome.done)")
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(outcome.problems, id: \.self) { problem in
+                        EdgeNoticeView(notice: problem, openSettings: openSettings)
+                    }
+                }
+            }
+        }
+        .onAppear { announce() }
+        .onChange(of: outcome) { announce() }
+    }
+
+    private func announce() {
+        let text = outcome.succeeded ? outcome.done : outcome.problems.map(\.text).joined(separator: " ")
+        AccessibilityNotification.Announcement(text).post()
+    }
+}

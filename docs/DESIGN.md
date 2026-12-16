@@ -1,28 +1,60 @@
-# Halflit design direction
+# Halflit design direction: "the edge is the control"
 
-Halflit uses the studio's Liquid Glass look: frosted glass over a live sky, pass-through color, calm motion. It must be beautiful, and it must stay legible.
+The day is one flat field: yellow when light, ink when dark. You drag the edge between them to set when the Mac switches. Flat color, hard edges, one huge countdown. No glass, no sidebar, no system switches, no grouped panes.
+
+This replaces the earlier Liquid Glass direction. The approved design sources are in `docs/design/`: `HANDOFF.md` is the brief, and each `.dc.html` file is the exact source for one screen. `docs/SPEC.md` still governs behavior.
+
+Until the later build steps land, the Schedule window still draws with the older Liquid Glass components (`Glass.swift` and the older `Theme` tokens). Those stay only so the window keeps building; new work follows this file.
 
 ## Principles
-1. **Liquid Glass through system APIs only**: glassEffect, GlassEffectContainer and system materials. No hand-rolled blur, never hard-coded opacity, so the system Liquid Glass slider, Reduce Transparency and Increase Contrast just work. With Reduce Transparency or Increase Contrast on, glass falls back to a solid tint over an opaque base.
-2. **Pass-through color from the sky.** The hero is the **Day Strip**: a 24-hour sky gradient computed from the real solar position at the chosen location (deep blue before dawn, a warm band at golden hour, pale day, dusk violet, night). Glass chips for each rule sit on the strip so its color flows through them. The popover, buttons and sliders are glass over the same sky color, so the app's mood follows the time of day.
-3. **Show the schedule, don't make people read it.** Drag a chip along the strip; its label reads "Sunset - 20 min, 4:17 PM". Scrubbing the strip previews the scene in the app only; it never applies it to the system.
-4. **One loud thing.** The popover's focus is the next switch: "Dark in 38 minutes (sunset - 20)". Everything else is quiet.
-5. **Menu bar glyph:** SF Symbols sun.horizon and moon variants that morph with a blur crossfade; a subtle badge when paused or held.
+1. **The edge is the control.** The day field shows the day from midnight to midnight. The sun fill runs from the Light rule to the Dark rule, and dragging either edge moves that rule, snapping to 5 minutes. Left and right arrow keys move a focused edge 5 minutes. Moving a solar rule changes its offset and keeps its anchor.
+2. **One huge countdown.** The popover's focus is the time until the next switch, in Space Grotesk SemiBold at 76 pt, with a quiet kicker above it and one line of detail below.
+3. **Flat color and hard edges.** Surfaces are flat token colors. No materials, blur, translucency or glass. Because nothing is translucent, Reduce Transparency has nothing to change.
+4. **Custom controls, not system ones.** Phase buttons, disc toggles, bar sliders and word pickers replace segmented controls, switches and menus where the design draws them.
+5. **Follows the Mac's appearance.** The popover and windows use the light or dark tokens for the current appearance. There is no in-app theme toggle.
 
 ## Tokens
-- Materials (three tiers): Mist = ultraThinMaterial (popover chrome, sidebars), Pane = thinMaterial (lists, schedule rows), Ink = regularMaterial (status cards). Each gets a low-alpha tint on top and a 1 pt hairline edge stroke.
-- Corner radii (continuous corners): window 22, pane 18, row 14, control 10, sheet 24.
-- Type: SF Pro Rounded for headlines (heavy weights), SF Pro 13 for body, tabular numbers for every time.
-- Sky palette keys: dawn, day, golden, dusk, night. Derive gradient stops from solar elevation, not from the clock.
-- Motion: 0.82 s on timingCurve(0.22, 0.8, 0.2, 1) for state changes; the menu popover barely animates (it is opened often). Respond in under 400 ms. Animations are interruptible, never loop, and honor Reduce Motion (crossfade or nothing).
-- Interaction: pulse once to confirm an applied switch; expand the same element instead of swapping views; rubber band at drag edges.
-- Dark and light follow the Mac's appearance. No in-app theme toggle.
+| Token | Light | Dark |
+|---|---|---|
+| Background | `#F5F6FA` | `#0D1019` |
+| Text | `#11141B` | `#F1F3FA` |
+| Secondary text | `#4C5364` | `#A3ABC0` |
+| Divider | `#D5D9E4` | `#2A3042` |
+
+- Sun `#FFC83A`. Night `#151A30` (`#1C2342` for the day field on a dark window, and for the popover's extra states). Sun curve `#7E89B8` over night, `#11141B` over sun.
+- Day field labels `#E9ECF8`. Handles white with a 3 pt `#11141B` outline. The now dot is white with a 3 pt `#11141B` ring. Focus rings `#4C7DFF`, 3 pt.
+- Type: Space Grotesk SemiBold for the countdown, titles, rule names and large times, with tight tracking (about -0.05 em at display sizes; -0.055 em on the popover countdown). Geist for everything else: 400 body, 500 kickers and labels, 600 buttons. Tabular numbers for every time.
+- Sizes: popover countdown 76, window countdown 88, window titles 64, section titles 24, rule names 20, window body 15, popover body 14.
+- Both fonts are bundled in the app and registered for the app's process at launch; nothing is fetched. Their licenses are in `LICENSES/` and listed in `THIRD_PARTY.md`.
+- Radii: popover 26, editor card 24, wallpaper 20, buttons fully round. Hit targets at least 44 pt.
+- Motion: color changes take 0.5 s on cubic-bezier(0.22, 0.8, 0.2, 1). With Reduce Motion on, changes happen at once.
+
+## Custom controls
+- **Day field:** x is the time of day, 0 to 24 h. The sun fill runs from the Light rule to the Dark rule, with the solar elevation curve over it, drawn from the `SchedulerCore` solar math, and a white dot at now.
+- **Edge handle:** a 10 by 36 pt white bar with a 3 pt ink outline, in a 44 pt wide hit area. Drag to move a rule, snapping to 5 minutes; arrow keys move it 5 minutes.
+- **Phase buttons:** Light is a full sun disc, Auto a half-lit disc, Dark a night disc. The selected one gets an outer ring and a heavier label.
+- **Disc toggle:** filled is on, outline is off. Exposed to accessibility as a toggle.
+- **Bar slider:** 20 rising bars in 5% steps, adjustable by keyboard and VoiceOver.
+- **Word picker:** plain words; the selected one is heavier with a 3 pt underline.
+
+## Popover
+360 pt wide, radius 26, laid out as in `docs/design/Main.dc.html`: kicker, countdown and detail; the day field; the Light / Auto / Dark phase buttons; a footer split in two, "Pause until next" (or "Resume") and "Open schedule".
+
+Three extra states, as in `docs/design/States.dc.html`:
+- **First run:** "Welcome to Halflit", "Split your day", the day field in night with two dashed sun lines where the edges will be, and "Light at sunrise, dark at sunset" plus "Make my own".
+- **Held:** "Held: call", "Still light", the day field with a striped band from the due edge to now, "Go dark anyway" (or "Go light anyway") and "Pause until next".
+- **After dark:** the main layout in the dark appearance, with "Light in" and the time until light.
+
+Behaviors the design does not draw stay reachable and use the same controls: the other pause lengths, quick scenes other than Light and Dark, notices, action outcomes, errors, location permission states, and Quit.
+
+## Menu bar glyphs
+As in `docs/design/Marks.dc.html`: an outlined circle with the right half filled for light, the left half filled for dark, two pause bars for paused, and a small dot for held. Drawn as a template image so the menu bar tints it. The app icon is a later step.
 
 ## Accessibility
-- Text and accent colors pass WCAG AA in both appearances and at both ends of the Liquid Glass slider. Non-text strokes (chips, glyphs) reach 3:1.
-- Every control has an accessibility label; no icon-only buttons without one. Full keyboard reach and visible focus.
-- The Day Strip has an accessible summary ("Light at 7:02 AM, Dark at 4:17 PM") and chips are adjustable with the keyboard.
+- Text meets WCAG AA (4.5:1) in both appearances; controls and their outlines reach 3:1.
+- Every control has an accessibility label, is reachable by keyboard and shows a visible focus ring.
+- Each day field edge is adjustable with the arrow keys and by VoiceOver, and the day field has a spoken summary.
+- Reduce Motion makes changes happen at once. Increase Contrast strengthens secondary text and dividers.
 
-## Icon and screenshots
-- One glass-style app icon with light and dark variants; test tinted and clear icon modes.
+## Screenshots
 - README screenshots in both appearances.

@@ -29,6 +29,8 @@ import SwiftUI
         // LSUIElement in its Info.plist, a later manual step. DockPresence switches to regular while the
         // Schedule window is open.
         NSApplication.shared.setActivationPolicy(.accessory)
+        // The bundled Space Grotesk and Geist faces, for this process only.
+        AppFonts.registerBundled()
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {

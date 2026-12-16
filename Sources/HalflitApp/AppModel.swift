@@ -296,7 +296,7 @@ struct ActionOutcome: Hashable, Sendable {
         actionProblems = []
     }
 
-    private func begin(_ done: String, properties: Set<SceneProperty>?) {
+    func begin(_ done: String, properties: Set<SceneProperty>?) {
         clearOutcome()
         action = (done, properties)
     }

@@ -20,6 +20,17 @@ These MIT-licensed open-source projects publicly document how they use the same 
 | MacBook-Keyboard-Backlight-Limiter | MIT | The keyboard backlight property and keyboard ID methods, and which calls are silently ignored on current hardware |
 | Nocturnal (the dark mode toggle) | MIT | Switching dark mode through System Events instead of a private interface |
 
+## Fonts
+
+Halflit bundles these fonts and registers them for its own process at launch. They are never downloaded by the app. Each is licensed under the SIL Open Font License, Version 1.1; the full license texts are in `LICENSES/`.
+
+| Font | Files | License | License text |
+|---|---|---|---|
+| Space Grotesk SemiBold, by the Space Grotesk Project Authors | `Sources/HalflitApp/Resources/Fonts/SpaceGrotesk-SemiBold.ttf` | SIL Open Font License 1.1 | `LICENSES/OFL-SpaceGrotesk.txt` |
+| Geist Regular, Medium and SemiBold, by the Geist Project Authors | `Sources/HalflitApp/Resources/Fonts/Geist-Regular.ttf`, `Geist-Medium.ttf`, `Geist-SemiBold.ttf` | SIL Open Font License 1.1 | `LICENSES/OFL-Geist.txt` |
+
+`Sources/HalflitApp/Resources/Fonts/` also holds the Fraunces and Atkinson Hyperlegible files staged earlier (`LICENSES/OFL-Fraunces.txt`, `LICENSES/OFL-AtkinsonHyperlegible.txt`). The current design does not use them, and the app does not register them.
+
 ## Data
 
 The city list built into Halflit (`Sources/SchedulerCore/Cities.swift`) is a short hand-written table of city names, country codes, rounded coordinates and time zone names. It is not copied from a third-party dataset.

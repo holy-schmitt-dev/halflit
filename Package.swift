@@ -23,7 +23,9 @@ let package = Package(
         // distributed notification transport (IPCTransport.swift).
         .target(name: "HalflitHooks", dependencies: ["SchedulerCore"]),
         // The menu bar app. Reaches PrivateBridge only through HelperClient, in one file (PrivateFeatures.swift).
-        .executableTarget(name: "HalflitApp", dependencies: ["SchedulerCore", "PlatformKit", "PrivateBridge", "HalflitHooks"]),
+        // Bundles the OFL fonts (Space Grotesk, Geist; licenses in LICENSES/), registered at launch.
+        .executableTarget(name: "HalflitApp", dependencies: ["SchedulerCore", "PlatformKit", "PrivateBridge", "HalflitHooks"],
+                          resources: [.copy("Resources/Fonts")]),
         // The halflit command line. Talks to the app over distributed notifications; no network.
         .executableTarget(name: "halflit", dependencies: ["HalflitHooks"]),
         .testTarget(name: "HalflitAppTests", dependencies: ["HalflitApp", "SchedulerCore", "PlatformKit", "HalflitHooks"]),

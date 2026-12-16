@@ -190,3 +190,135 @@ enum PreciseLocationStep: Equatable, Sendable {
     /// Permission is off; the caller opens Location Services in System Settings.
     case openSettings
 }
+
+// MARK: - Edge popover
+
+/// Which of the popover's drawn layouts to show.
+enum PopoverLayout: Equatable, Sendable {
+    case main, firstRun, held
+}
+
+/// The countdown block at the top of the popover: a quiet kicker, one big line, one line of detail.
+struct PopoverHeadline: Equatable, Sendable {
+    var kicker: String
+    var big: String
+    var detail: String?
+    /// The big line is a countdown (76 pt) or words (60 pt, as in the held state).
+    var bigIsCountdown = true
+
+    /// "38 min", "2h", "2h 5m". Rounds up to the whole minute.
+    static func countdown(from now: Date, to date: Date) -> String {
+        let minutes = max(0, Int((date.timeIntervalSince(now) / 60).rounded(.up)))
+        if minutes < 60 { return "\(minutes) min" }
+        let rest = minutes % 60
+        return "\(minutes / 60)h" + (rest == 0 ? "" : " \(rest)m")
+    }
+
+    /// "4:00 PM", "7:11 AM tomorrow", "8:00 PM Friday".
+    static func when(_ date: Date, now: Date, timeZone: TimeZone) -> String {
+        let clock = StatusText.clock(DayStripModel.localTime(of: date, in: timeZone))
+        guard let day = PopoverText.day(of: date, now: now, timeZone: timeZone) else { return clock }
+        return "\(clock) \(day == "Tomorrow" ? "tomorrow" : day)"
+    }
+
+    static func layout(hasRules: Bool, isHeld: Bool) -> PopoverLayout {
+        if !hasRules { return .firstRun }
+        return isHeld ? .held : .main
+    }
+}
+
+extension AppModel {
+    /// The switch waiting behind the guard, if one is held now.
+    var heldSwitch: (reason: String, since: Date?, target: Appearance?)? {
+        _ = revision
+        guard !runner.isPaused, let step = runner.lastStep, case .guardSignal(let names)? = step.decision.hold?.reason else {
+            return nil
+        }
+        // The switch was due at the latest rule firing that changed the scene.
+        return (names, step.state.latest?.at, step.state.scene.appearance)
+    }
+
+    /// The popover's top block, in the design's words.
+    var popoverHeadline: PopoverHeadline {
+        _ = revision
+        let now = runnerNow
+        let zone = runnerTimeZone
+        let status = status()
+        let next = runner.lastStep?.state.next
+        let appearance = currentAppearance
+
+        if let held = heldSwitch {
+            let staying = appearance == .dark ? "Still dark" : "Still light"
+            var detail: String?
+            if let next {
+                let (title, _) = StatusText.headline(of: next, rules: config.schedule.rules)
+                let due = held.since ?? next.at
+                let ends = held.reason.isEmpty ? "the interruption ends" : "your \(held.reason.lowercased()) ends"
+                detail = "\(title) was due at \(PopoverHeadline.when(due, now: now, timeZone: zone)). It switches when \(ends)."
+            }
+            return PopoverHeadline(kicker: held.reason.isEmpty ? "Held" : "Held: \(held.reason.lowercased())",
+                                   big: staying, detail: detail, bigIsCountdown: false)
+        }
+
+        if status.isPaused {
+            let end = pauseEnd
+            let big = end.map { PopoverHeadline.countdown(from: now, to: $0) } ?? "Paused"
+            let detail = end.map { "Nothing switches before \(PopoverHeadline.when($0, now: now, timeZone: zone))" }
+                ?? "Nothing switches until you resume"
+            return PopoverHeadline(kicker: end == nil ? "Paused" : "Paused for", big: big, detail: detail,
+                                   bigIsCountdown: end != nil)
+        }
+
+        guard let next else {
+            let current = appearance.map { $0 == .dark ? "Dark" : "Light" } ?? status.current
+            return PopoverHeadline(kicker: "Now", big: current, detail: "No switches scheduled", bigIsCountdown: false)
+        }
+        let (title, rule) = StatusText.headline(of: next, rules: config.schedule.rules)
+        let big = PopoverHeadline.countdown(from: now, to: next.at)
+        var when = PopoverHeadline.when(next.at, now: now, timeZone: zone)
+        if let rule { when += ", \(DayStripModel.anchor(rule.trigger).lowercased())" }
+
+        if appearanceMode != .auto, runner.hasOverride(at: now) {
+            return PopoverHeadline(kicker: "\(appearanceMode.title) by hand for", big: big,
+                                   detail: "The schedule takes over at \(when)")
+        }
+        return PopoverHeadline(kicker: "\(title) in", big: big, detail: when)
+    }
+
+    private var runnerNow: Date {
+        // The strip is built for "now", so its `now` is the model's clock.
+        dayStrip().now
+    }
+
+    private var runnerTimeZone: TimeZone { dayStrip().timeZone }
+
+    /// The day field for the popover.
+    func dayField() -> DayFieldLayout { DayFieldLayout(strip: dayStrip()) }
+
+    /// Moves a day field edge to `fraction` of today, snapped to 5 minutes. Solar rules keep their
+    /// anchor and change the offset.
+    func moveEdge(_ edge: FieldEdge, to fraction: Double) {
+        let strip = dayStrip()
+        guard let rule = config.schedule.rules.first(where: { $0.id == edge.id }),
+              let trigger = StripEdit.trigger(for: rule, movedTo: strip.instant(at: fraction), in: strip) else { return }
+        setTrigger(trigger, forRule: edge.id)
+    }
+
+    /// Moves a day field edge by `minutes`.
+    func nudgeEdge(_ edge: FieldEdge, byMinutes minutes: Int) {
+        guard let rule = config.schedule.rules.first(where: { $0.id == edge.id }) else { return }
+        setTrigger(StripEdit.nudge(rule.trigger, byMinutes: minutes), forRule: edge.id)
+    }
+
+    /// "Go dark anyway" / "Go light anyway": applies the held switch even though a guard signal is on.
+    func applyHeldAnyway() {
+        let target = runner.lastStep?.state.scene.appearance
+        begin(target.map { "\($0 == .dark ? "Dark" : "Light") applied." } ?? "The held switch was applied.", properties: nil)
+        runner.evaluate(.user, force: true)
+    }
+
+    /// The held button's label.
+    var heldActionTitle: String {
+        runner.lastStep?.state.scene.appearance == .light ? "Go light anyway" : "Go dark anyway"
+    }
+}
