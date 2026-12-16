@@ -38,11 +38,11 @@ The popover and every section of the window follow this file. The older `Theme` 
 - **Word picker:** plain words; the selected one is heavier with a 3 pt underline.
 
 ## Popover
-360 pt wide, radius 26, laid out as in `docs/design/Main.dc.html`: kicker, countdown and detail; the day field; the Light / Schedule / Dark phase buttons; a footer split in two, "Pause until next" (or "Resume") and "Open schedule".
+360 pt wide, radius 26, laid out as in `docs/design/Main.dc.html`: kicker, countdown and detail; the day field; the Light / Schedule / Dark phase buttons; a footer split in two, "Pause till next switch" (or "Resume") and "Open schedule". The footer buttons and Quit have a leading SF Symbol in the label weight, hidden from VoiceOver: `pause.circle`, `play.circle` for Resume, `calendar` and `power`. "Pause until next switch" does not fit beside its icon in half of the 360 pt width, so the shorter "Pause till next switch" is used. The Light / Schedule / Dark buttons already have their discs above the labels, so they get no extra symbols.
 
 Three extra states, as in `docs/design/States.dc.html`:
 - **First run:** "Welcome to Halflit", "Split your day", the day field in night with two dashed sun lines where the edges will be, and "Light at sunrise, dark at sunset" plus "Make my own".
-- **Held:** "Held: call", "Still light", the day field with a striped band from the due edge to now, "Go dark anyway" (or "Go light anyway") and "Pause until next".
+- **Held:** "Held: call", "Still light", the day field with a striped band from the due edge to now, "Go dark anyway" (or "Go light anyway") and "Pause till next switch".
 - **After dark:** the main layout in the dark appearance, with "Light in" and the time until light.
 
 Behaviors the design does not draw stay reachable and use the same controls: the other pause lengths, quick scenes other than Light and Dark, notices, action outcomes, errors, location permission states, and Quit.

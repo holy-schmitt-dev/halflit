@@ -63,21 +63,34 @@ struct EdgePopover: View {
         }
     }
 
+    /// Fits beside its icon in half the 360 pt footer; "Pause until next switch" does not.
+    static let pauseLabel = "Pause till next switch"
+
+    /// A footer label with a leading SF Symbol, hidden from VoiceOver so only the words are read.
+    static func footerLabel(_ title: String, symbol: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: symbol)
+                .font(Edge.body(14, .semibold))
+                .accessibilityHidden(true)
+            Text(title).lineLimit(1)
+        }
+    }
+
     private var footer: some View {
         let paused = model.status().isPaused
         return HStack(spacing: 0) {
             Group {
                 if paused {
-                    Button("Resume") { model.setPaused(false) }
+                    Button { model.setPaused(false) } label: { Self.footerLabel("Resume", symbol: "play.circle") }
                         .buttonStyle(FooterButtonStyle(filled: true))
                         .accessibilityLabel("Resume the schedule")
                         .accessibilityHint("Applies what the schedule wants now.")
                 } else {
-                    pauseMenu(label: "Pause until next", primary: .untilNextSwitch)
+                    pauseMenu(label: Self.pauseLabel, primary: .untilNextSwitch)
                 }
             }
             .overlay(alignment: .trailing) { Rectangle().fill(divider).frame(width: 1) }
-            Button("Open schedule", action: openSchedule)
+            Button(action: openSchedule) { Self.footerLabel("Open schedule", symbol: "calendar") }
                 .buttonStyle(FooterButtonStyle(filled: false))
                 .keyboardShortcut(",")
                 .accessibilityLabel("Open Schedule window")
@@ -92,7 +105,7 @@ struct EdgePopover: View {
                 Button(choice.title) { model.pause(choice: choice) }
             }
         } label: {
-            Text(label)
+            Self.footerLabel(label, symbol: "pause.circle")
         } primaryAction: {
             model.pause(choice: primary)
         }
@@ -154,9 +167,9 @@ struct EdgePopover: View {
                     .buttonStyle(PillButtonStyle())
                     .accessibilityHint("Applies the held switch now, even though the interruption continues.")
                 if model.status().isPaused {
-                    Button("Resume") { model.setPaused(false) }.buttonStyle(PlainEdgeButtonStyle())
+                    Button { model.setPaused(false) } label: { Self.footerLabel("Resume", symbol: "play.circle") }.buttonStyle(PlainEdgeButtonStyle())
                 } else {
-                    pauseMenu(label: "Pause until next", primary: .untilNextSwitch)
+                    pauseMenu(label: Self.pauseLabel, primary: .untilNextSwitch)
                 }
             }
             .padding(EdgeInsets(top: 20, leading: 24, bottom: 24, trailing: 24))
@@ -247,7 +260,7 @@ struct EdgePopover: View {
             }
             HStack {
                 Spacer()
-                Button("Quit", action: quit)
+                Button(action: quit) { Self.footerLabel("Quit", symbol: "power") }
                     .buttonStyle(PlainEdgeButtonStyle())
                     .accessibilityLabel("Quit Halflit")
             }
