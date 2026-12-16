@@ -360,6 +360,20 @@ private struct AutomationSection: View {
                     .tint(Theme.accent)
                     .accessibilityLabel("Hold switches for \(signal.displayName)")
             }
+            Picker("Maximum hold", selection: Binding(
+                get: { model.config.guardPolicy.maxDeferral },
+                set: { model.setMaxHold($0) })) {
+                ForEach(AppModel.maxHoldChoices(including: model.config.guardPolicy.maxDeferral), id: \.self) { seconds in
+                    Text(AppModel.maxHoldName(seconds)).tag(seconds)
+                }
+            }
+            .pickerStyle(.menu)
+            .tint(Theme.accent)
+            .monospacedDigit()
+            .accessibilityHint("After this long, the switch applies even if one of these is still on.")
+            Text("After the maximum hold, the switch applies even if one of these is still on.")
+                .quietText()
+                .fixedSize(horizontal: false, vertical: true)
         }
         Pane(title: "Changes you make by hand", sky: sky) {
             Toggle("Keep my change until the next switch", isOn: Binding(

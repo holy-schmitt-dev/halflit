@@ -296,6 +296,30 @@ import SchedulerCore
         save(updated)
     }
 
+    /// The choices offered for the guard's maximum hold, in seconds; nil is "No limit".
+    static let maxHoldChoices: [TimeInterval?] = [30 * 60, 3_600, GuardPolicy.defaultMaxDeferral, 4 * 3_600, nil]
+
+    /// The choices, plus `current` when a hand-edited file holds another value, so the picker shows it.
+    static func maxHoldChoices(including current: TimeInterval?) -> [TimeInterval?] {
+        maxHoldChoices.contains(current) ? maxHoldChoices : [current] + maxHoldChoices
+    }
+
+    /// "30 minutes", "1 hour", "2 hours", "No limit". Other values are shown in minutes.
+    static func maxHoldName(_ seconds: TimeInterval?) -> String {
+        guard let seconds else { return "No limit" }
+        // Clamped so a hand-edited value cannot trap the Int conversion; the engine treats negatives as 0.
+        let minutes = Int(min(max(seconds / 60, 0), 1_000_000_000).rounded())
+        if minutes > 0, minutes % 60 == 0 { return minutes == 60 ? "1 hour" : "\(minutes / 60) hours" }
+        return minutes == 1 ? "1 minute" : "\(minutes) minutes"
+    }
+
+    /// How long the guard may hold a switch before it applies anyway; nil holds as long as a signal is on.
+    func setMaxHold(_ seconds: TimeInterval?) {
+        var updated = config
+        updated.guardPolicy.maxDeferral = seconds
+        save(updated)
+    }
+
     func setDetectsManualChanges(_ detects: Bool) {
         var updated = config
         updated.detectsManualChanges = detects

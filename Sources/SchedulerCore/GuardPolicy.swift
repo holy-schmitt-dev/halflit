@@ -82,6 +82,26 @@ public struct GuardPolicy: Codable, Hashable, Sendable {
         self.maxDeferral = maxDeferral
     }
 
+    private enum CodingKeys: String, CodingKey { case maxDeferral }
+
+    /// A missing `maxDeferral` (an older or hand-edited file) means the 2-hour default; `null` means no limit.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        if !c.contains(.maxDeferral) {
+            maxDeferral = Self.defaultMaxDeferral
+        } else if try c.decodeNil(forKey: .maxDeferral) {
+            maxDeferral = nil
+        } else {
+            maxDeferral = try c.decode(TimeInterval.self, forKey: .maxDeferral)
+        }
+    }
+
+    /// Writes `null` for no limit so it is not read back as the default.
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        if let maxDeferral { try c.encode(maxDeferral, forKey: .maxDeferral) } else { try c.encodeNil(forKey: .maxDeferral) }
+    }
+
     /// - Parameters:
     ///   - pending: the changes the engine wants to make now (see `Scene.differences(from:)`).
     ///   - signals: the guard signals that are on now.

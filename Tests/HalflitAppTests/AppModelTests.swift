@@ -104,6 +104,51 @@ import XCTest
         XCTAssertEqual(p.activation.calls, [true, false])
     }
 
+    func testAFreshConfigHoldsAtMostTwoHours() throws {
+        let p = try makeModel()
+        XCTAssertEqual(p.model.config.guardPolicy.maxDeferral, 2 * 3_600)
+        XCTAssertEqual(AppConfig().guardPolicy.maxDeferral, 2 * 3_600)
+    }
+
+    func testEachMaximumHoldChoiceIsSavedAndReloads() throws {
+        let p = try makeModel()
+        XCTAssertEqual(AppModel.maxHoldChoices, [1_800, 3_600, 7_200, 14_400, nil])
+        for choice in AppModel.maxHoldChoices {
+            p.model.setMaxHold(choice)
+            XCTAssertEqual(p.model.config.guardPolicy.maxDeferral, choice)
+            // A new store on the same folder stands in for a relaunch.
+            let reloaded = ConfigStore(directory: p.store.directory, now: { Date() }).loadConfig()
+            XCTAssertNil(reloaded.error)
+            XCTAssertEqual(reloaded.value.guardPolicy.maxDeferral, choice, "\(String(describing: choice))")
+        }
+    }
+
+    func testNoLimitIsStoredAsNull() throws {
+        let p = try makeModel()
+        p.model.setMaxHold(nil)
+        let text = try String(contentsOf: p.store.directory.appending(path: ConfigStore.configName), encoding: .utf8)
+        XCTAssertTrue(text.contains("\"maxDeferral\" : null"), text)
+        XCTAssertNil(p.store.loadConfig().value.guardPolicy.maxDeferral)
+    }
+
+    func testAnOlderConfigWithoutTheSettingLoadsTwoHours() throws {
+        for json in [#"{ "version": 1 }"#, #"{ "version": 1, "guardPolicy": {} }"#] {
+            let p = try makeModel(configJSON: json)
+            XCTAssertEqual(p.model.problemsToShow, [], json)
+            XCTAssertEqual(p.model.config.guardPolicy.maxDeferral, 2 * 3_600, json)
+        }
+        let p = try makeModel(configJSON: #"{ "version": 1, "guardPolicy": { "maxDeferral": 900 } }"#)
+        XCTAssertEqual(p.model.config.guardPolicy.maxDeferral, 900)
+    }
+
+    func testMaximumHoldNames() {
+        XCTAssertEqual(AppModel.maxHoldChoices.map(AppModel.maxHoldName),
+                       ["30 minutes", "1 hour", "2 hours", "4 hours", "No limit"])
+        XCTAssertEqual(AppModel.maxHoldName(900), "15 minutes")
+        XCTAssertEqual(AppModel.maxHoldChoices(including: 900).first, 900, "A hand-edited value stays selectable")
+        XCTAssertEqual(AppModel.maxHoldChoices(including: nil), AppModel.maxHoldChoices)
+    }
+
     func testPauseAndQuickScenesFromThePopover() throws {
         let p = try makeModel(configJSON: nil)
         p.model.start(workspace: NotificationCenter(), local: NotificationCenter())
