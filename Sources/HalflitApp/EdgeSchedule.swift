@@ -449,11 +449,9 @@ struct RuleCard: View {
 
     @State private var problem: String?
     @State private var confirmingDelete = false
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         content
-            .environment(\.colorScheme, scheme == .dark ? .light : .dark)
     }
 
     private var content: some View {

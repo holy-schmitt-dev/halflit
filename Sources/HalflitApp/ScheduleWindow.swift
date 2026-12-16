@@ -169,7 +169,7 @@ private struct SectionToolbar: NSViewRepresentable {
             toolbarItem.image = NSImage(systemSymbolName: item.symbol, accessibilityDescription: item.rawValue)
             toolbarItem.target = self
             toolbarItem.action = #selector(select(_:))
-            toolbarItem.isBordered = true
+            toolbarItem.isBordered = false
             return toolbarItem
         }
 

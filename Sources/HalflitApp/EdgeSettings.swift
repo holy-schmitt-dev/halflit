@@ -141,12 +141,10 @@ private struct LocationSettingsView: View {
             EdgeSectionTitle("Where the sun is").padding(.bottom, 12)
             Text("City").font(Edge.body(14)).foregroundStyle(colors.secondary).accessibilityHidden(true)
             TextField("City", text: $query, prompt: Text("Search cities").foregroundStyle(colors.secondary))
-                .textFieldStyle(.plain)
-                .font(Edge.display(36))
-                .tracking(Edge.displayTracking(36, em: -0.03))
-                .frame(height: 64)
+                .textFieldStyle(.roundedBorder)
+                .font(Edge.body(Edge.windowBody))
+                .frame(maxWidth: 360, alignment: .leading)
                 .focused($focused, equals: .city)
-                .overlay(alignment: .bottom) { underline(focused == .city) }
                 .onSubmit { if let first = matches.first { pick(first) } }
                 .onExitCommand { query = saved }
                 .accessibilityLabel("City")

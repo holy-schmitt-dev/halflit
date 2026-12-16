@@ -85,7 +85,7 @@ import SwiftUI
     /// Space Grotesk SemiBold at `size`, with tabular figures.
     static func display(_ size: CGFloat) -> Font {
         registered.contains(.display) ? .custom(Face.display.postScriptName, size: size, relativeTo: textStyle(for: size)).monospacedDigit()
-            : .system(textStyle(for: size), weight: .semibold).monospacedDigit()
+            : .system(size: size, weight: .semibold).monospacedDigit()
     }
 
     /// The Geist face for a weight: 600 and heavier semibold, 500 medium, otherwise regular.
@@ -99,6 +99,6 @@ import SwiftUI
     static func text(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
         let face = face(for: weight)
         return registered.contains(face) ? .custom(face.postScriptName, size: size, relativeTo: textStyle(for: size)).monospacedDigit()
-            : .system(textStyle(for: size), weight: weight).monospacedDigit()
+            : .system(size: size, weight: weight).monospacedDigit()
     }
 }
