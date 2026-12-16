@@ -66,6 +66,8 @@ struct AppliedFeature: Hashable, Sendable {
 
     /// Runs after every evaluation and every apply result.
     var onChange: (() -> Void)?
+    /// Runs with each batch of apply results, before `onChange`.
+    var onReports: (([AppliedFeature]) -> Void)?
     /// Runs on a system event, before the evaluation it triggers.
     var onSystemEvent: ((Reason) -> Void)?
 
@@ -214,7 +216,10 @@ struct AppliedFeature: Hashable, Sendable {
             controls.add(override)
             store(controls)
         }
-        let changes = scene.differences(from: state.lastApplied.merging(applier.observe()))
+        var changes = scene.differences(from: state.lastApplied.merging(applier.observe()))
+        // Appearance is always tried, so a pick that cannot take effect (macOS on Auto) says why even
+        // when the system already shows that appearance. An unchanged appearance reports "Already".
+        if changes.appearance == nil { changes.appearance = scene.appearance }
         if !changes.isEmpty { apply(changes) }
         evaluate(.user)
     }
@@ -277,6 +282,7 @@ struct AppliedFeature: Hashable, Sendable {
         lastReports = lastReports.filter { !names.contains($0.name) } + reports
         state.originals = applier.originals
         persist()
+        onReports?(reports)
         onChange?()
     }
 

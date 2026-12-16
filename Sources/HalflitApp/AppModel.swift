@@ -40,6 +40,79 @@ import SchedulerCore
     }
 }
 
+// MARK: - Notices and outcomes
+
+/// A System Settings pane that fixes a notice.
+enum SettingsFix: Hashable, Sendable {
+    case appearance, automation
+
+    var buttonTitle: String {
+        switch self {
+        case .appearance: "Open Appearance Settings"
+        case .automation: "Open Automation Settings"
+        }
+    }
+
+    /// The pane's public System Settings link.
+    var url: URL? {
+        switch self {
+        case .appearance: URL(string: "x-apple.systempreferences:com.apple.Appearance-Settings.extension")
+        case .automation: URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")
+        }
+    }
+
+    /// Opens the pane, or System Settings itself when the link does not open.
+    func open(openURL: (URL) -> Bool, openSystemSettings: () -> Void) {
+        if let url, openURL(url) { return }
+        openSystemSettings()
+    }
+
+    /// Opens the pane on this Mac, from a user's click.
+    @MainActor func open() {
+        open(openURL: { NSWorkspace.shared.open($0) }, openSystemSettings: {
+            guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.systempreferences") else { return }
+            NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
+        })
+    }
+}
+
+/// A message for the popover or the Schedule window, with the settings pane that fixes it, if any.
+struct Notice: Hashable, Sendable {
+    let text: String
+    var fix: SettingsFix?
+
+    init(_ text: String, fix: SettingsFix? = nil) {
+        self.text = text
+        self.fix = fix
+    }
+
+    /// Why a feature did not apply, or nil when it applied or had nothing to do.
+    init?(_ report: AppliedFeature) {
+        switch report.result {
+        case .applied, .skipped:
+            return nil
+        case .unavailable(let reason) where reason == SceneApplier.macOSAutoReason:
+            self.init("\(report.name): \(reason)", fix: .appearance)
+        case .failed(let reason) where reason == PlatformError.automationDenied.message:
+            let text = report.property == .appearance
+                ? "macOS did not let Halflit control System Events, which switches light and dark mode. Allow it in System Settings > Privacy & Security > Automation."
+                : reason
+            self.init("\(report.name): \(text)", fix: .automation)
+        case .unavailable(let reason), .failed(let reason):
+            self.init("\(report.name): \(reason)")
+        }
+    }
+}
+
+/// What the last popover or Schedule window action did: `done` when everything applied, otherwise
+/// the reason each part did not.
+struct ActionOutcome: Hashable, Sendable {
+    let done: String
+    let problems: [Notice]
+
+    var succeeded: Bool { problems.isEmpty }
+}
+
 // MARK: - Model
 
 /// The app's state for SwiftUI: loads the config, runs the engine and handles the popover and
@@ -55,6 +128,13 @@ import SchedulerCore
     private(set) var revision = 0
     /// Each private feature's probe state, for the Schedule window.
     private(set) var privateFeatures = PrivateFeatureStatus.all
+
+    /// The action whose outcome is shown: its message when everything applied, and the properties
+    /// whose results belong to it (nil takes every result, for a resume or a new schedule).
+    private var action: (done: String, properties: Set<SceneProperty>?)?
+    /// What the action's features reported so far. Helper features report later, so this can grow.
+    private var actionReports: [AppliedFeature] = []
+    private var actionProblems: [Notice] = []
 
     @ObservationIgnored let runner: EngineRunner
     @ObservationIgnored private let store: ConfigStore
@@ -96,6 +176,7 @@ import SchedulerCore
                                    wake: wake, now: now, timeZone: timeZone,
                                    saveState: { [store] in try store.saveState($0) })
         runner.onChange = { [weak self] in self?.revision += 1 }
+        runner.onReports = { [weak self] in self?.collect($0) }
         runner.onSystemEvent = { [weak self] reason in
             switch reason {
             case .timeZoneChange: self?.refreshLocation(force: true)
@@ -174,15 +255,46 @@ import SchedulerCore
     }
 
     /// Features that did not apply, for the popover.
-    var applyProblems: [String] {
+    var applyProblems: [Notice] {
         _ = revision
         return runner.lastReports.compactMap { report in
-            switch report.result {
-            case .failed(let reason): "\(report.name): \(reason)"
-            case .unavailable(let reason) where report.property == .appearance: "\(report.name): \(reason)"
-            default: nil
-            }
+            if case .unavailable = report.result, report.property != .appearance { return nil }
+            return Notice(report)
         }
+    }
+
+    /// The popover's notices: the location banner, load and save problems, then features that did not
+    /// apply. Problems the action outcome already shows are left out.
+    var notices: [Notice] {
+        let banner = status().banner.map { [Notice($0)] } ?? []
+        let shown = Set(outcome?.problems ?? [])
+        return (banner + problemsToShow.map { Notice($0) } + applyProblems).filter { !shown.contains($0) }
+    }
+
+    /// The outcome of the last pause, resume, scene pick or schedule setup, until the next action or
+    /// `clearOutcome()`.
+    var outcome: ActionOutcome? {
+        guard let action else { return nil }
+        return ActionOutcome(done: action.done, problems: actionProblems + actionReports.compactMap(Notice.init))
+    }
+
+    /// The popover closed: the next time it opens it starts without the old outcome.
+    func clearOutcome() {
+        action = nil
+        actionReports = []
+        actionProblems = []
+    }
+
+    private func begin(_ done: String, properties: Set<SceneProperty>?) {
+        clearOutcome()
+        action = (done, properties)
+    }
+
+    private func collect(_ reports: [AppliedFeature]) {
+        guard let action else { return }
+        let relevant = reports.filter { action.properties?.contains($0.property) ?? true }
+        let names = Set(relevant.map(\.name))
+        actionReports = actionReports.filter { !names.contains($0.name) } + relevant
     }
 
     /// The menu bar symbol for the scene the schedule wants now.
@@ -199,14 +311,30 @@ import SchedulerCore
                              timeZone: timeZone(), now: now())
     }
 
-    func setPaused(_ paused: Bool) { runner.setPaused(paused) }
+    /// Pause or resume from the popover, with an outcome to show.
+    func setPaused(_ paused: Bool) {
+        if paused {
+            begin("Schedule paused. Halflit switches nothing until you resume.", properties: [])
+            runner.setPaused(true)
+            if !runner.isPaused { actionProblems.append(Notice("The schedule could not be paused: no switch is coming.")) }
+        } else {
+            // Resuming applies what the schedule wants now, so every result belongs to it.
+            begin("Schedule resumed. Halflit switches on schedule again.", properties: nil)
+            runner.setPaused(false)
+        }
+    }
 
     /// A timed pause from the CLI, a URL or an intent. False when there is nothing to pause.
     func pause(_ length: PauseLength) -> Bool { runner.pause(length) }
 
     func resume() { runner.resume() }
 
-    func pick(_ quick: QuickScene) { runner.pick(quick.scene) }
+    func pick(_ quick: QuickScene) {
+        begin("\(quick.name) is on until the next switch.", properties: quick.scene.setProperties)
+        runner.pick(quick.scene)
+    }
+
+    var hasRules: Bool { !config.schedule.rules.isEmpty }
 
     // MARK: Schedule window
 
@@ -257,9 +385,11 @@ import SchedulerCore
         save(updated)
     }
 
-    /// A starting schedule for an empty config: Light at sunrise, Dark at sunset.
+    /// A starting schedule for an empty config: Light at sunrise, Dark at sunset, every day. Saving it
+    /// applies the scene the schedule wants now.
     func addStarterRules() {
         guard config.schedule.rules.isEmpty else { return }
+        begin("Added Light at sunrise and Dark at sunset.", properties: nil)
         var updated = config
         updated.schedule.rules = [
             Rule(name: "Morning", trigger: .solar(event: .sunrise, offsetMinutes: 0, fallback: LocalTime(hour: 7, minute: 0)),
@@ -268,6 +398,7 @@ import SchedulerCore
                  scene: Scene(appearance: .dark))
         ]
         save(updated)
+        if let configSaveError { actionProblems.insert(Notice(configSaveError), at: 0) }
     }
 
     /// Saves a rule's new trigger from the Day Strip. Returns false for an unknown rule or an invalid trigger.

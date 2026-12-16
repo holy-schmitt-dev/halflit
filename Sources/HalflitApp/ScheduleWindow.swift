@@ -106,6 +106,8 @@ private struct ScheduleSection: View {
     let sky: SRGBColor?
 
     var body: some View {
+        if !model.hasRules { FirstRunCard { model.addStarterRules() } }
+        if let outcome = model.outcome { OutcomeView(outcome: outcome) { $0.open() } }
         Pane(title: nil, sky: sky) {
             DayStrip(strip: strip) { id, trigger in model.setTrigger(trigger, forRule: id) }
             Text("Drag a rule along the strip, or select it and press the Left and Right Arrow keys, to move it by 5 minutes. Hover over the sky to see what the schedule wants at that time. Nothing changes on your Mac until a rule's time comes.")
@@ -115,9 +117,6 @@ private struct ScheduleSection: View {
         Pane(title: "Rules", sky: sky) {
             if model.config.schedule.rules.isEmpty {
                 Text("No rules yet. Halflit does not change anything until you add one.")
-                Button("Add Light at Sunrise and Dark at Sunset") { model.addStarterRules() }
-                    .buttonStyle(.glass)
-                    .accessibilityLabel("Add a Light at sunrise rule and a Dark at sunset rule")
             } else {
                 ForEach(model.config.schedule.rules) { rule in
                     Toggle(isOn: Binding(get: { rule.isEnabled }, set: { model.setRuleEnabled($0, forRule: rule.id) })) {
@@ -231,6 +230,7 @@ private struct ScenesSection: View {
             Text("Quick scenes appear in the menu bar popover. Picking one applies it now and keeps it until the schedule's next switch.")
                 .quietText()
                 .fixedSize(horizontal: false, vertical: true)
+            if let outcome = model.outcome { OutcomeView(outcome: outcome) { $0.open() } }
             ForEach(model.config.quickScenes) { quick in
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {

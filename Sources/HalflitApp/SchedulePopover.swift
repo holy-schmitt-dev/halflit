@@ -7,10 +7,15 @@ import SwiftUI
 struct SchedulePopover: View {
     let status: PopoverStatus
     let strip: DayStripModel
-    let notices: [String]
+    let notices: [Notice]
+    let outcome: ActionOutcome?
+    /// No rules yet: offer the starter schedule.
+    let showsFirstRun: Bool
     let quickScenes: [QuickScene]
     let setPaused: (Bool) -> Void
     let pick: (QuickScene) -> Void
+    let setUpSchedule: () -> Void
+    let openSettings: (SettingsFix) -> Void
     let openSchedule: () -> Void
     let quit: () -> Void
 
@@ -43,10 +48,12 @@ struct SchedulePopover: View {
             .glassSurface(.ink, radius: Theme.Radius.pane, tint: sky)
             .animation(Theme.quietMotion(reduceMotion: reduceMotion), value: status)
 
+            if showsFirstRun { FirstRunCard(setUp: setUpSchedule) }
+
+            if let outcome { OutcomeView(outcome: outcome, openSettings: openSettings) }
+
             ForEach(notices, id: \.self) { notice in
-                Label(notice, systemImage: "exclamationmark.triangle")
-                    .quietText()
-                    .accessibilityLabel("Notice: \(notice)")
+                NoticeView(notice: notice, openSettings: openSettings)
             }
 
             Toggle("Pause schedule", isOn: Binding(get: { status.isPaused }, set: { setPaused($0) }))
@@ -83,6 +90,99 @@ struct SchedulePopover: View {
         .font(Theme.body)
         .padding(14)
         .frame(width: 320, alignment: .leading)
+    }
+}
+
+/// A notice that wraps to as many lines as it needs. One with a fix, or one that reports a failed
+/// action, is a banner with a button that opens the System Settings pane that fixes it.
+struct NoticeView: View {
+    let notice: Notice
+    var isBanner: Bool?
+    let openSettings: (SettingsFix) -> Void
+
+    var body: some View {
+        let content = VStack(alignment: .leading, spacing: 8) {
+            Label {
+                Text(notice.text).fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: "exclamationmark.triangle")
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Notice: \(notice.text)")
+            if let fix = notice.fix {
+                Button(fix.buttonTitle) { openSettings(fix) }
+                    .buttonStyle(.glass)
+                    .accessibilityLabel(fix.buttonTitle)
+                    .accessibilityHint("Opens System Settings.")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        if isBanner ?? (notice.fix != nil) {
+            content
+                .padding(10)
+                .glassSurface(.pane, radius: Theme.Radius.row)
+        } else {
+            content.quietText()
+        }
+    }
+}
+
+/// What the last pause, resume, scene pick or schedule setup did: a short confirmation, or a banner
+/// for each part that did not apply, with its reason.
+struct OutcomeView: View {
+    let outcome: ActionOutcome
+    let openSettings: (SettingsFix) -> Void
+
+    var body: some View {
+        Group {
+            if outcome.succeeded {
+                Label {
+                    Text(outcome.done).fixedSize(horizontal: false, vertical: true)
+                } icon: {
+                    Image(systemName: "checkmark.circle")
+                }
+                .quietText()
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Done: \(outcome.done)")
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(outcome.problems, id: \.self) { problem in
+                        NoticeView(notice: problem, isBanner: true, openSettings: openSettings)
+                    }
+                }
+            }
+        }
+        .onAppear { announce() }
+        .onChange(of: outcome) { announce() }
+    }
+
+    /// VoiceOver reads the outcome, since the button that caused it keeps focus.
+    private func announce() {
+        let text = outcome.succeeded ? outcome.done : outcome.problems.map(\.text).joined(separator: " ")
+        AccessibilityNotification.Announcement(text).post()
+    }
+}
+
+/// The first-run card: one tap adds Light at sunrise and Dark at sunset, every day.
+struct FirstRunCard: View {
+    let setUp: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Set up your schedule")
+                .font(.system(size: 13, weight: .semibold))
+                .accessibilityAddTraits(.isHeader)
+            Text("Halflit does not change anything until your schedule has a rule. This adds two rules that run every day and switches to the right one now.")
+                .quietText()
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Light at sunrise, Dark at sunset", action: setUp)
+                .buttonStyle(.glassProminent)
+                .accessibilityLabel("Add a Light at sunrise rule and a Dark at sunset rule")
+                .accessibilityHint("Runs every day and switches to the right one now.")
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassSurface(.pane, radius: Theme.Radius.row)
     }
 }
 

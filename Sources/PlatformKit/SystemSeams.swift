@@ -5,6 +5,11 @@ public struct PlatformError: Error, Hashable, Sendable, CustomStringConvertible 
     public let message: String
     public init(_ message: String) { self.message = message }
     public var description: String { message }
+
+    /// macOS refused an Apple event because Automation access for Halflit is off. The app matches it to
+    /// offer a button that opens the Automation settings.
+    public static let automationDenied = PlatformError(
+        "macOS did not let Halflit control this app. Allow it in System Settings > Privacy & Security > Automation.")
 }
 
 // MARK: - AppleScript
@@ -23,6 +28,8 @@ public struct PlatformError: Error, Hashable, Sendable, CustomStringConvertible 
         var error: NSDictionary?
         let result = script.executeAndReturnError(&error)
         if let error {
+            // UNVERIFIED ON HARDWARE: a denied Automation permission reports errAEEventNotPermitted (-1743) (spike S4).
+            if (error[NSAppleScript.errorNumber] as? NSNumber)?.intValue == -1743 { throw PlatformError.automationDenied }
             throw PlatformError(error[NSAppleScript.errorMessage] as? String ?? "AppleScript failed")
         }
         return result.stringValue ?? ""

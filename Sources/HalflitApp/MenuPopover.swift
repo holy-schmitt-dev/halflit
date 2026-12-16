@@ -9,20 +9,23 @@ struct MenuPopover: View {
 
     var body: some View {
         TimelineView(.everyMinute) { _ in
-            var notices = model.problemsToShow + model.applyProblems
-            let status = model.status()
-            if let banner = status.banner { notices.insert(banner, at: 0) }
-            return SchedulePopover(
-                status: status,
+            SchedulePopover(
+                status: model.status(),
                 strip: model.dayStrip(),
-                notices: notices,
+                notices: model.notices,
+                outcome: model.outcome,
+                showsFirstRun: !model.hasRules,
                 quickScenes: model.config.quickScenes,
                 setPaused: { model.setPaused($0) },
                 pick: { model.pick($0) },
+                setUpSchedule: { model.addStarterRules() },
+                openSettings: { $0.open() },
                 openSchedule: { openWindow(id: ScheduleWindow.id) },
                 quit: { NSApplication.shared.terminate(nil) }
             )
         }
+        // An outcome belongs to this opening of the popover.
+        .onDisappear { model.clearOutcome() }
     }
 }
 

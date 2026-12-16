@@ -25,6 +25,9 @@ public struct FeatureOutcome: Hashable, Sendable {
 /// feature is reported and the rest still run. A nil adapter means that feature is switched off.
 @MainActor public final class SceneApplier {
     static let notInThisBuild = FeatureResult.unavailable("Not available in this build")
+    /// Why appearance is unavailable while System Settings > Appearance is on Auto. The app matches it
+    /// to offer a button that opens Appearance settings.
+    public nonisolated static let macOSAutoReason = "macOS Appearance is set to Auto, so macOS switches by itself. Choose Light or Dark in System Settings > Appearance to let Halflit switch."
 
     public var appearance: (any AppearanceAdapter)?
     public var wallpaper: WallpaperController?
@@ -108,7 +111,7 @@ public struct FeatureOutcome: Hashable, Sendable {
     private func applyAppearance(_ target: Appearance) -> FeatureResult {
         guard let appearance else { return .unavailable("Appearance switching is off") }
         if appearance.macOSAutoIsOn() {
-            return .unavailable("macOS Appearance is set to Auto, so macOS switches by itself. Choose Light or Dark in System Settings > Appearance to let Halflit switch.")
+            return .unavailable(Self.macOSAutoReason)
         }
         do {
             if try appearance.current() == target { return .skipped("Already \(target.rawValue)") }
