@@ -8,7 +8,21 @@ Your Mac's look, on your schedule.
 
 Halflit is a free, open-source menu bar app for macOS. It switches light and dark mode, True Tone, Night Shift, a light and dark wallpaper pair, developer app themes and display brightness at fixed times or at offsets from sunrise and sunset, such as "20 minutes before sunset". It runs entirely on your Mac, with no account, no analytics and no network.
 
-> **Status: early development, no release yet.** There is no download, no app bundle and no Homebrew cask. Nothing is signed or notarized. You can build the code from source and run the tests. Several features below have not yet been tested on real hardware.
+> **Status: early development.** Version 0.1.0 is available as a signed download (see [Download](#download)). There is no Homebrew cask yet. You can also build the code from source and run the tests. Several features below have not yet been tested on real hardware.
+
+## Download
+
+**[Download Halflit for macOS](https://github.com/holy-schmitt-dev/halflit/releases/latest)**: get `Halflit-0.1.0.dmg` from the latest release. Halflit needs macOS 26 or later on a Mac with Apple Silicon.
+
+The download is signed with a Developer ID but not yet notarized, so the first time you open it, follow these steps:
+
+1. Drag Halflit to Applications.
+2. Open it once. macOS will say it can't verify the developer, so click Done.
+3. Open System Settings, then Privacy & Security, scroll down, and click Open Anyway next to the Halflit message, then confirm.
+
+You only need to do this once. (Right-click Open no longer skips this step on current macOS.)
+
+The DMG also includes these steps in "How to open Halflit.txt". Halflit lives in the menu bar, not the Dock.
 
 ## Screenshots
 

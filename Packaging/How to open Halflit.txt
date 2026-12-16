@@ -1,0 +1,11 @@
+How to open Halflit
+
+Thanks for trying Halflit! Here is how to open it the first time:
+
+1. Drag Halflit to Applications.
+2. Open it once. macOS will say it can't verify the developer, so click Done.
+3. Open System Settings, then Privacy & Security, scroll down, and click Open Anyway next to the Halflit message, then confirm.
+
+You only need to do this once. (Right-click Open no longer skips this step on current macOS.)
+
+Halflit lives in the menu bar, not the Dock.
