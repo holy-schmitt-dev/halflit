@@ -1,4 +1,8 @@
-# Halflit
+<p align="center">
+  <img src="docs/images/halflit-icon.png" width="160" alt="Halflit app icon: a yellow rounded square with a circle split into a navy half and a white half">
+</p>
+
+<h1 align="center">Halflit</h1>
 
 Your Mac's look, on your schedule.
 
@@ -6,12 +10,21 @@ Halflit is a free, open-source menu bar app for macOS. It switches light and dar
 
 > **Status: early development, no release yet.** There is no download, no app bundle and no Homebrew cask. Nothing is signed or notarized. You can build the code from source and run the tests. Several features below have not yet been tested on real hardware.
 
-<!--
-SCREENSHOT PLACEHOLDERS. Add these before the first release, then replace this comment with the two image lines.
-![Halflit's menu bar popover and Schedule window in light mode, showing the day strip with rule chips on a daytime sky](docs/images/halflit-light.png)
-![Halflit's menu bar popover and Schedule window in dark mode, showing the day strip with rule chips on an evening sky](docs/images/halflit-dark.png)
--->
-_Screenshots (light and dark) will be added before the first release._
+## Screenshots
+
+<p align="center">
+  <img src="docs/images/popover-light.png" width="320" alt="Halflit menu bar popover in light mode: a large 11h countdown until light mode at 7:00 AM, the day's sun curve with draggable switch handles, Light, Schedule and Dark choices, and Pause till next switch, Open schedule and Quit buttons">
+  &nbsp;
+  <img src="docs/images/popover-dark.png" width="320" alt="Halflit menu bar popover in dark mode: a large 11h countdown until light mode at 7:00 AM, the day's sun curve with draggable switch handles, Light, Schedule and Dark choices, and Pause till next switch, Open schedule and Quit buttons">
+</p>
+
+![Halflit Schedule window in light mode: the 11h countdown to the next switch, the day strip with the sun curve and switch handles, the list of Light and Dark rules, and the editor for the Light rule set to 7:00 AM every day](docs/images/schedule-light.png)
+
+![Halflit Schedule window in dark mode: the 11h countdown to the next switch, the day strip with the sun curve and switch handles, the list of Light and Dark rules, and the editor for the Light rule set to 7:00 AM every day](docs/images/schedule-dark.png)
+
+![Halflit Settings in light mode: the Only on this Mac heading, the city search and location controls under Where the sun is, and the Night Shift, True Tone, display brightness and keyboard backlight rows under Displays](docs/images/settings-light.png)
+
+![Halflit Settings in dark mode: the Only on this Mac heading, the city search and location controls under Where the sun is, and the Night Shift, True Tone, display brightness and keyboard backlight rows under Displays](docs/images/settings-dark.png)
 
 ## What it does
 
@@ -72,7 +85,7 @@ Packaging the app (`Halflit.app` with its Info.plist, the `halflit://` URL type,
 scripts/package-app.sh
 ```
 
-This builds the three executables in release and writes `dist/Halflit.app` with the helper at `Contents/XPCServices/HalflitHelper.xpc`, the `halflit` command line at `Contents/MacOS/halflit` and the `halflit://` URL type. You can pass another output folder inside the repo as the only argument. The app is ad-hoc signed, so it is meant for the Mac that built it. It is not notarized and has no icon. The script checks the bundle and its signature but does not open the app.
+This builds the three executables in release and writes `dist/Halflit.app` with the helper at `Contents/XPCServices/HalflitHelper.xpc`, the `halflit` command line at `Contents/MacOS/halflit` and the `halflit://` URL type. You can pass another output folder inside the repo as the only argument. The app is ad-hoc signed, so it is meant for the Mac that built it. It is not notarized. The script checks the bundle and its signature but does not open the app.
 
 ## Private macOS interfaces
 
