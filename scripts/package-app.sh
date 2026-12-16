@@ -9,6 +9,7 @@
 #   Halflit.app/Contents/PkgInfo
 #   Halflit.app/Contents/MacOS/HalflitApp           (CFBundleExecutable, the menu bar app)
 #   Halflit.app/Contents/MacOS/halflit              (the command line)
+#   Halflit.app/Contents/Resources/Halflit.icns            (the app icon, from Packaging/AppIcon/)
 #   Halflit.app/Contents/Resources/Halflit_HalflitApp.bundle  (the app's fonts)
 #   Halflit.app/Contents/Resources/LICENSES/ and THIRD_PARTY.md  (the font licenses and notices)
 #   Halflit.app/Contents/XPCServices/HalflitHelper.xpc/Contents/Info.plist
@@ -92,6 +93,9 @@ fi
 mkdir -p "$CONTENTS/MacOS" "$CONTENTS/Resources" "$XPC/Contents/MacOS"
 
 cp "$APP_PLIST_SRC" "$CONTENTS/Info.plist"
+ICON_SRC="$ROOT/Packaging/AppIcon/Halflit.icns"
+[[ -f "$ICON_SRC" ]] || fail "missing Packaging/AppIcon/Halflit.icns"
+cp "$ICON_SRC" "$CONTENTS/Resources/Halflit.icns"
 printf 'APPL????' > "$CONTENTS/PkgInfo"
 cp "$BIN/HalflitApp" "$CONTENTS/MacOS/HalflitApp"
 cp "$BIN/halflit" "$CONTENTS/MacOS/halflit"
@@ -111,6 +115,7 @@ codesign --force --sign - --timestamp=none "$APP"
 required=(
     "$CONTENTS/Info.plist"
     "$CONTENTS/PkgInfo"
+    "$CONTENTS/Resources/Halflit.icns"
     "$CONTENTS/MacOS/HalflitApp"
     "$CONTENTS/MacOS/halflit"
     "$XPC/Contents/Info.plist"
@@ -134,6 +139,8 @@ plutil -lint "$XPC/Contents/Info.plist" || fail "helper Info.plist failed plutil
 
 [[ "$(plutil -extract CFBundleIdentifier raw -o - "$CONTENTS/Info.plist")" == "com.holyschmittstudios.Halflit" ]] \
     || fail "app CFBundleIdentifier is wrong"
+[[ "$(plutil -extract CFBundleIconFile raw -o - "$CONTENTS/Info.plist")" == "Halflit" ]] \
+    || fail "app CFBundleIconFile is wrong"
 [[ "$(plutil -extract CFBundleExecutable raw -o - "$CONTENTS/Info.plist")" == "HalflitApp" ]] \
     || fail "app CFBundleExecutable is wrong"
 [[ "$(plutil -extract CFBundleIdentifier raw -o - "$XPC/Contents/Info.plist")" == "com.holyschmittstudios.Halflit.Helper" ]] \

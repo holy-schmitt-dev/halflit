@@ -59,7 +59,7 @@ struct EdgeSettingsSection: View {
                 .foregroundStyle(colors.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 12)
-            Button("Check again") { model.checkPrivateFeatures() }
+            Button { model.checkPrivateFeatures() } label: { ActionLabel("Check again", symbol: "arrow.clockwise", size: 15) }
                 .buttonStyle(PlainEdgeButtonStyle(color: colors.accent))
                 .accessibilityLabel("Check the display features again")
         }
@@ -159,21 +159,21 @@ private struct LocationSettingsView: View {
             }
             FlowLayout(spacing: 24, lineSpacing: 0) {
                 if settings.useSystemLocation, status.kind != .denied {
-                    Button("Stop using this Mac's location") { model.setUseSystemLocation(false) }
+                    Button { model.setUseSystemLocation(false) } label: { ActionLabel("Stop using this Mac's location", symbol: "location.slash", size: 15) }
                 } else {
-                    Button(status.kind == .denied ? "Open Location Services" : "Use this Mac's location") { model.perform(.location) }
+                    Button { model.perform(.location) } label: { ActionLabel(status.kind == .denied ? "Open Location Services" : "Use this Mac's location", symbol: "location", size: 15) }
                         .accessibilityHint(SettingsFix.location.hint)
                 }
                 if settings.city != nil {
-                    Button("Clear the city") { model.choose(nil) }
+                    Button { model.choose(nil) } label: { ActionLabel("Clear the city", symbol: "xmark.circle", size: 15) }
                 }
                 if settings.manual != nil {
-                    Button("Clear the coordinates") { model.clearManual() }
+                    Button { model.clearManual() } label: { ActionLabel("Clear the coordinates", symbol: "xmark.circle", size: 15) }
                 } else {
-                    Button("Type coordinates") {
+                    Button {
                         typingCoordinates.toggle()
                         if typingCoordinates { focused = .latitude }
-                    }
+                    } label: { ActionLabel("Type coordinates", symbol: "mappin.and.ellipse", size: 15) }
                 }
             }
             .buttonStyle(PlainEdgeButtonStyle(color: colors.accent))
@@ -242,7 +242,7 @@ private struct LocationSettingsView: View {
             HStack(alignment: .bottom, spacing: 24) {
                 number("Latitude", text: $latitude, field: .latitude)
                 number("Longitude", text: $longitude, field: .longitude)
-                Button("Save", action: saveCoordinates)
+                Button(action: saveCoordinates) { ActionLabel("Save", symbol: "checkmark", size: 15) }
                     .buttonStyle(PillButtonStyle(height: Edge.minHit, hugs: true))
                     .accessibilityLabel("Save latitude and longitude")
             }

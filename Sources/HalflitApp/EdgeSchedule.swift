@@ -217,7 +217,7 @@ struct EdgeScheduleSection: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Nothing changes until your schedule has a rule. One tap adds two that run every day.")
                 .fixedSize(horizontal: false, vertical: true)
-            Button("Light at sunrise, dark at sunset") { model.addStarterRules() }
+            Button { model.addStarterRules() } label: { ActionLabel("Light at sunrise, dark at sunset", symbol: "sunrise", size: 15) }
                 .buttonStyle(PillButtonStyle())
                 .frame(maxWidth: 320)
                 .accessibilityLabel("Add a Light at sunrise rule and a Dark at sunset rule")
@@ -238,7 +238,7 @@ struct EdgeScheduleSection: View {
     }
 
     private var addButton: some View {
-        Button("Add a rule") { selected = model.addDraftRule() ?? selected }
+        Button { selected = model.addDraftRule() ?? selected } label: { ActionLabel("Add a rule", symbol: "plus", size: 15) }
             .buttonStyle(PlainEdgeButtonStyle(color: colors.accent))
             .accessibilityHint("Adds a rule that stays off until you turn it on.")
     }
@@ -502,7 +502,7 @@ private struct RuleCardContent: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("This rule is off. It switches nothing until you turn it on.")
                         .fixedSize(horizontal: false, vertical: true)
-                    Button("Turn on this rule") { edit { $0.isEnabled = true } }
+                    Button { edit { $0.isEnabled = true } } label: { ActionLabel("Turn on this rule", symbol: "power", size: 15) }
                         .buttonStyle(PillButtonStyle(kind: .sun, height: Edge.minHit))
                 }
             }
@@ -543,7 +543,7 @@ private struct RuleCardContent: View {
                 Label(problem, systemImage: "exclamationmark.circle")
             }
 
-            Button("Delete rule…", action: delete)
+            Button(action: delete) { ActionLabel("Delete rule…", symbol: "trash", size: 15) }
                 .buttonStyle(PlainEdgeButtonStyle())
         }
         .font(Edge.body(Edge.windowBody))

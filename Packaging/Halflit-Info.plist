@@ -4,6 +4,8 @@
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
+	<key>CFBundleIconFile</key>
+	<string>Halflit</string>
 	<key>CFBundleExecutable</key>
 	<string>HalflitApp</string>
 	<key>CFBundleIdentifier</key>

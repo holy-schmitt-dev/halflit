@@ -68,12 +68,7 @@ struct EdgePopover: View {
 
     /// A footer label with a leading SF Symbol, hidden from VoiceOver so only the words are read.
     static func footerLabel(_ title: String, symbol: String) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: symbol)
-                .font(Edge.body(14, .semibold))
-                .accessibilityHidden(true)
-            Text(title).lineLimit(1)
-        }
+        ActionLabel(title, symbol: symbol)
     }
 
     private var footer: some View {
@@ -138,11 +133,11 @@ struct EdgePopover: View {
             DayField(layout: model.dayField(), nightColor: Edge.nightField, isFirstRun: true)
 
             VStack(spacing: 8) {
-                Button("Light at sunrise, dark at sunset") { model.addStarterRules() }
+                Button { model.addStarterRules() } label: { ActionLabel("Light at sunrise, dark at sunset", symbol: "sunrise") }
                     .buttonStyle(PillButtonStyle())
                     .accessibilityLabel("Add a Light at sunrise rule and a Dark at sunset rule")
                     .accessibilityHint("Runs every day and switches to the right one now.")
-                Button("Make my own", action: openSchedule)
+                Button(action: openSchedule) { ActionLabel("Make my own", symbol: "slider.horizontal.3") }
                     .buttonStyle(PlainEdgeButtonStyle())
                     .frame(maxWidth: .infinity)
                     .accessibilityLabel("Make my own schedule")
@@ -163,7 +158,7 @@ struct EdgePopover: View {
             DayField(layout: field, nightColor: Edge.nightField, heldDue: due,
                      drag: preview, move: finishDrag, nudge: { model.nudgeEdge($0, byMinutes: $1) })
             VStack(spacing: 8) {
-                Button(model.heldActionTitle) { model.applyHeldAnyway() }
+                Button { model.applyHeldAnyway() } label: { ActionLabel(model.heldActionTitle, symbol: model.heldActionSymbol) }
                     .buttonStyle(PillButtonStyle())
                     .accessibilityHint("Applies the held switch now, even though the interruption continues.")
                 if model.status().isPaused {
@@ -367,7 +362,7 @@ struct AppearancePermissionCard: View {
                     .accessibilityLabel("Error: \(why)")
                 }
                 HStack(spacing: 20) {
-                    Button(isFailed ? "Try again" : "Allow", action: allow)
+                    Button(action: allow) { ActionLabel(isFailed ? "Try again" : "Allow", symbol: isFailed ? "arrow.clockwise" : "checkmark") }
                         .buttonStyle(PillButtonStyle(height: 44, hugs: true))
                         .accessibilityHint("Turns off macOS Auto so Halflit can switch Light and Dark.")
                     Button("Not now", action: notNow)
@@ -421,7 +416,7 @@ struct EdgeNoticeView: View {
                     .font(Edge.body(14))
                     .foregroundStyle(Edge.secondaryText(contrast: contrast, scheme: scheme))
                     .fixedSize(horizontal: false, vertical: true)
-                Button("Use precise location") { openSettings(.location) }
+                Button { openSettings(.location) } label: { ActionLabel("Use precise location", symbol: "location") }
                     .buttonStyle(PillButtonStyle(height: 44, hugs: true))
                     .accessibilityHint(SettingsFix.location.hint)
             }
@@ -434,7 +429,7 @@ struct EdgeNoticeView: View {
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Notice: \(notice.text)")
-                Button(fix.buttonTitle) { openSettings(fix) }
+                Button { openSettings(fix) } label: { ActionLabel(fix.buttonTitle, symbol: fix.symbol) }
                     .buttonStyle(PillButtonStyle(height: 44, hugs: true))
                     .accessibilityLabel(fix.buttonTitle)
                     .accessibilityHint(fix.hint)

@@ -785,6 +785,28 @@ struct PillButtonStyle: ButtonStyle {
     }
 }
 
+/// A button label with a leading SF Symbol in the label's weight, hidden from VoiceOver so only the words are read.
+struct ActionLabel: View {
+    let title: String
+    let symbol: String
+    var size: CGFloat = 14
+
+    init(_ title: String, symbol: String, size: CGFloat = 14) {
+        self.title = title
+        self.symbol = symbol
+        self.size = size
+    }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: symbol)
+                .font(.system(size: size, weight: .semibold))
+                .accessibilityHidden(true)
+            Text(title).lineLimit(1)
+        }
+    }
+}
+
 /// A plain text button, semibold, at least 44 pt tall.
 struct PlainEdgeButtonStyle: ButtonStyle {
     var color = Edge.text

@@ -362,6 +362,10 @@ extension AppModel {
     }
 
     /// The held button's label.
+    var heldActionSymbol: String {
+        heldSwitch?.appearance.map { $0 == .light ? "sun.max" : "moon" } ?? "arrow.left.arrow.right"
+    }
+
     var heldActionTitle: String {
         heldSwitch?.appearance.map { $0 == .light ? "Go light anyway" : "Go dark anyway" } ?? "Switch anyway"
     }

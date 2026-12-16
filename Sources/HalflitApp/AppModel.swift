@@ -48,6 +48,13 @@ enum SettingsFix: Hashable, Sendable {
     /// Use this Mac's location: asks for permission, or opens Location Services when it is off.
     case location
 
+    var symbol: String {
+        switch self {
+        case .appearance, .automation: "gearshape"
+        case .location: "location"
+        }
+    }
+
     var buttonTitle: String {
         switch self {
         case .appearance: "Open Appearance Settings"

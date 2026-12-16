@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Halflit app icon, light variant, from docs/design/Marks.dc.html ("Light app icon"),
+     placed on the macOS icon grid: an 824 pt rounded square centered on a 1024 pt canvas. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <g transform="translate(100 100) scale(5.4210526)">
+    <rect width="152" height="152" rx="35" fill="#FFC83A"/>
+    <circle cx="76" cy="76" r="44" fill="#151A30"/>
+    <path d="M76 32a44 44 0 0 1 0 88z" fill="#FFFFFF"/>
+  </g>
+</svg>

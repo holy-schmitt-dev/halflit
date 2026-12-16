@@ -186,7 +186,7 @@ struct EdgeLooksSection: View {
                 list("Your other scenes") {
                     ForEach(model.otherQuickScenes) { quick in
                         row(quick.name, StatusText.summary(quick.scene)) {
-                            Button("Apply now") { model.pick(quick) }
+                            Button { model.pick(quick) } label: { ActionLabel("Apply now", symbol: "play.fill", size: 15) }
                                 .buttonStyle(PlainEdgeButtonStyle(color: colors.accent))
                                 .accessibilityLabel("Apply \(quick.name) now")
                         }
@@ -245,10 +245,12 @@ private struct LookHalf: View {
                 Text(name)
                     .font(Edge.display(Edge.windowTitle))
                     .tracking(Edge.displayTracking(Edge.windowTitle))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 Button { model.applyLook(appearance) } label: {
-                    Text("Apply now").foregroundStyle(light ? Edge.sun : Edge.night)
+                    ActionLabel("Apply now", symbol: "play.fill", size: 15).foregroundStyle(light ? Edge.sun : Edge.night)
                 }
                 .buttonStyle(PillButtonStyle(height: Edge.minHit, hugs: true))
                 .accessibilityLabel("Apply \(name) now")
@@ -415,7 +417,7 @@ private struct LookWallpaper: View {
                 .accessibilityAddTraits(.isImage)
                 .accessibilityLabel(path == nil ? "No \(name) wallpaper set" : "\(name) wallpaper")
                 .overlay(alignment: .bottomLeading) {
-                    Button(path == nil ? "Choose wallpaper" : "Change wallpaper") { picking = true }
+                    Button { picking = true } label: { ActionLabel(path == nil ? "Choose wallpaper" : "Change wallpaper", symbol: "photo", size: 15) }
                         // Ink on both halves, as drawn.
                         .buttonStyle(PillButtonStyle(height: Edge.minHit, hugs: true))
                         .environment(\.colorScheme, .light)
