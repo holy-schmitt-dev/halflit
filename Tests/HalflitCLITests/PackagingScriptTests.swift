@@ -105,8 +105,8 @@ final class PackagingScriptTests: XCTestCase {
         XCTAssertEqual(info["CFBundleName"] as? String, "Halflit")
         XCTAssertEqual(info["CFBundleDisplayName"] as? String, "Halflit")
         XCTAssertEqual(info["CFBundlePackageType"] as? String, "APPL")
-        XCTAssertEqual(info["CFBundleShortVersionString"] as? String, "0.1.1")
-        XCTAssertEqual(info["CFBundleVersion"] as? String, "2")
+        XCTAssertEqual(info["CFBundleShortVersionString"] as? String, "0.1.2")
+        XCTAssertEqual(info["CFBundleVersion"] as? String, "3")
         XCTAssertEqual(info["LSMinimumSystemVersion"] as? String, "26.0")
         XCTAssertEqual(info["LSUIElement"] as? Bool, true)
         let types = try XCTUnwrap(info["CFBundleURLTypes"] as? [[String: Any]])
@@ -183,4 +183,79 @@ final class PackagingScriptTests: XCTestCase {
             XCTAssertGreaterThan(navyLeft, 0, "\(type): the circle's navy left half is missing")
         }
     }
+
+    /// Every image in an .icns file, keyed by pixel size. Reads the PNG elements directly and takes
+    /// the 16 px and 32 px ARGB elements (ic04, ic05), which NSBitmapImageRep cannot read, from the
+    /// representations NSImage loads from the whole file.
+    func iconImages(_ data: Data) throws -> [Int: NSBitmapImageRep] {
+        XCTAssertEqual(String(decoding: data.prefix(4), as: UTF8.self), "icns")
+        var images: [Int: NSBitmapImageRep] = [:]
+        var offset = 8
+        while offset + 8 <= data.count {
+            let type = String(decoding: data[offset..<(offset + 4)], as: UTF8.self)
+            let length = Int(data[(offset + 4)..<(offset + 8)].reduce(UInt32(0)) { $0 << 8 | UInt32($1) })
+            guard length >= 8, offset + length <= data.count else { XCTFail("bad icns element \(type)"); break }
+            let body = data.subdata(in: (offset + 8)..<(offset + length))
+            if let rep = NSBitmapImageRep(data: body) { images[rep.pixelsWide] = rep }
+            offset += length
+        }
+        let all = try XCTUnwrap(NSImage(data: data), "the .icns does not load as an image")
+        for case let rep as NSBitmapImageRep in all.representations where images[rep.pixelsWide] == nil {
+            images[rep.pixelsWide] = rep
+        }
+        return images
+    }
+
+    /// Corners and the padding around the tile are fully transparent at every size. v0.1.1 shipped
+    /// an icon whose area outside the rounded tile was opaque white, so Finder and the Dock showed a
+    /// white square behind it.
+    func testAppIconCornersAreTransparentAtEverySize() throws {
+        let data = try Data(contentsOf: Self.repoRoot.appendingPathComponent("Packaging/AppIcon/Halflit.icns"))
+        let images = try iconImages(data)
+        XCTAssertEqual(Set(images.keys), [16, 32, 64, 128, 256, 512, 1024], "icon sizes")
+        for (size, rep) in images.sorted(by: { $0.key < $1.key }) {
+            XCTAssertTrue(rep.hasAlpha, "\(size) px: no alpha channel")
+            let rep = rep.converting(to: .sRGB, renderingIntent: .default) ?? rep
+            var corners: [(Int, Int)] = []
+            for y in 0..<size {
+                for x in 0..<size where (x < 2 || x >= size - 2) && (y < 2 || y >= size - 2) {
+                    corners.append((x, y))
+                }
+            }
+            // Points on the canvas edge halfway along each side sit in the transparent padding.
+            let mid = size / 2
+            let edges = [(0, mid), (size - 1, mid), (mid, 0), (mid, size - 1)]
+            for (x, y) in corners + edges {
+                let alpha = rep.colorAt(x: x, y: y)?.alphaComponent ?? 1
+                XCTAssertEqual(alpha, 0, accuracy: 0.001, "\(size) px: pixel (\(x), \(y)) is not transparent")
+            }
+            // The tile itself is opaque.
+            let tile = rep.colorAt(x: size * 15 / 100, y: mid)?.alphaComponent ?? 0
+            XCTAssertGreaterThan(tile, 0.9, "\(size) px: the tile edge is not opaque")
+        }
+    }
+
+    /// The macOS 26 icon document carries the light and dark appearances and the packaging script
+    /// compiles it with actool into Assets.car, named by CFBundleIconName, keeping the .icns.
+    func testMacIconDocumentHasLightAndDarkAppearances() throws {
+        let doc = try text("Packaging/AppIcon/Halflit.icon/icon.json")
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(doc.utf8)) as? [String: Any])
+        let fills = try XCTUnwrap(json["fill-specializations"] as? [[String: Any]])
+        XCTAssertNil(json["fill"], "a plain fill would override the dark appearance")
+        XCTAssertTrue(fills.contains { $0["appearance"] == nil })
+        XCTAssertTrue(fills.contains { $0["appearance"] as? String == "dark" })
+        for asset in ["light-mark.png", "dark-mark.png"] {
+            let url = Self.repoRoot.appendingPathComponent("Packaging/AppIcon/Halflit.icon/Assets/\(asset)")
+            XCTAssertTrue(FileManager.default.fileExists(atPath: url.path), "missing \(asset)")
+            XCTAssertTrue(doc.contains(asset))
+        }
+        let script = try text("scripts/package-app.sh")
+        XCTAssertTrue(script.contains("--app-icon Halflit"))
+        XCTAssertTrue(script.contains("\"$CONTENTS/Resources/Assets.car\""))
+        XCTAssertTrue(script.contains("plutil -replace CFBundleIconName -string Halflit"))
+        let copy = try XCTUnwrap(script.range(of: "cp \"$ICON_BUILD/Assets.car\""))
+        let sign = try XCTUnwrap(script.range(of: "codesign --force --sign - --timestamp=none \"$APP\""))
+        XCTAssertLessThan(copy.lowerBound, sign.lowerBound)
+    }
+
 }

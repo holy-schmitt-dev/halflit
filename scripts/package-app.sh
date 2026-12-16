@@ -10,6 +10,7 @@
 #   Halflit.app/Contents/MacOS/HalflitApp           (CFBundleExecutable, the menu bar app)
 #   Halflit.app/Contents/MacOS/halflit              (the command line)
 #   Halflit.app/Contents/Resources/Halflit.icns            (the app icon, from Packaging/AppIcon/)
+#   Halflit.app/Contents/Resources/Assets.car              (light/dark/tinted icon from Halflit.icon, if actool exists)
 #   Halflit.app/Contents/Resources/Halflit_HalflitApp.bundle  (the app's fonts)
 #   Halflit.app/Contents/Resources/LICENSES/ and THIRD_PARTY.md  (the font licenses and notices)
 #   Halflit.app/Contents/XPCServices/HalflitHelper.xpc/Contents/Info.plist
@@ -96,6 +97,29 @@ cp "$APP_PLIST_SRC" "$CONTENTS/Info.plist"
 ICON_SRC="$ROOT/Packaging/AppIcon/Halflit.icns"
 [[ -f "$ICON_SRC" ]] || fail "missing Packaging/AppIcon/Halflit.icns"
 cp "$ICON_SRC" "$CONTENTS/Resources/Halflit.icns"
+
+# The macOS 26 icon (light, dark and tinted appearances) is compiled from the Icon Composer file
+# with actool, when Xcode command line tools are installed. Assets.car goes next to the .icns, and
+# CFBundleIconName names it. Without actool the .icns alone is the icon. The .icns actool writes is
+# not used: it only holds small sizes.
+ICON_DOC="$ROOT/Packaging/AppIcon/Halflit.icon"
+[[ -f "$ICON_DOC/icon.json" ]] || fail "missing Packaging/AppIcon/Halflit.icon/icon.json"
+ACTOOL="$(xcrun --find actool 2>/dev/null || true)"
+if [[ -n "$ACTOOL" && -x "$ACTOOL" ]]; then
+    ICON_BUILD="$ROOT/.build/appicon"
+    rm -rf "$ICON_BUILD"
+    mkdir -p "$ICON_BUILD"
+    echo "package-app: actool Packaging/AppIcon/Halflit.icon"
+    "$ACTOOL" "$ICON_DOC" --compile "$ICON_BUILD" --platform macosx --minimum-deployment-target 26.0 \
+        --app-icon Halflit --output-partial-info-plist "$ICON_BUILD/partial.plist" >/dev/null \
+        || fail "actool could not compile Packaging/AppIcon/Halflit.icon"
+    [[ -f "$ICON_BUILD/Assets.car" ]] || fail "actool did not write Assets.car"
+    cp "$ICON_BUILD/Assets.car" "$CONTENTS/Resources/Assets.car"
+    [[ "$(plutil -extract CFBundleIconName raw -o - "$ICON_BUILD/partial.plist")" == "Halflit" ]]         || fail "actool did not name the icon Halflit"
+    plutil -replace CFBundleIconName -string Halflit "$CONTENTS/Info.plist"
+else
+    echo "package-app: actool not found; using Halflit.icns only"
+fi
 printf 'APPL????' > "$CONTENTS/PkgInfo"
 cp "$BIN/HalflitApp" "$CONTENTS/MacOS/HalflitApp"
 cp "$BIN/halflit" "$CONTENTS/MacOS/halflit"
