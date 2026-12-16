@@ -91,13 +91,13 @@ enum SettingsFix: Hashable, Sendable {
 struct Notice: Hashable, Sendable {
     let text: String
     var fix: SettingsFix?
-    /// True for the macOS Auto notice, which offers "Let Halflit take over" before its settings fix.
-    var offersTakeover = false
+    /// True for the macOS Auto notice, which is shown as the "Let Halflit manage Appearance?" permission card.
+    var asksAppearancePermission = false
 
-    init(_ text: String, fix: SettingsFix? = nil, offersTakeover: Bool = false) {
+    init(_ text: String, fix: SettingsFix? = nil, asksAppearancePermission: Bool = false) {
         self.text = text
         self.fix = fix
-        self.offersTakeover = offersTakeover
+        self.asksAppearancePermission = asksAppearancePermission
     }
 
     /// Why a feature did not apply, or nil when it applied or had nothing to do.
@@ -106,7 +106,7 @@ struct Notice: Hashable, Sendable {
         case .applied, .skipped:
             return nil
         case .unavailable(let reason) where reason == SceneApplier.macOSAutoReason:
-            self.init("\(report.name): \(reason)", fix: .appearance, offersTakeover: true)
+            self.init(reason, asksAppearancePermission: true)
         case .failed(let reason) where reason == PlatformError.automationDenied.message:
             let text = report.property == .appearance
                 ? "macOS did not let Halflit control System Events, which switches light and dark mode. Allow it in System Settings > Privacy & Security > Automation."
@@ -304,7 +304,8 @@ struct ActionOutcome: Hashable, Sendable {
     var notices: [Notice] {
         let banner = status().banner.map { [Notice($0, fix: .location)] } ?? []
         let shown = Set(outcome?.problems ?? [])
-        return (banner + problemsToShow.map { Notice($0) } + applyProblems).filter { !shown.contains($0) }
+        return (banner + problemsToShow.map { Notice($0) } + applyProblems)
+            .filter { !shown.contains($0) && !$0.asksAppearancePermission }
     }
 
     /// The outcome of the last pause, resume, scene pick or schedule setup, until the next action or
@@ -440,14 +441,66 @@ struct ActionOutcome: Hashable, Sendable {
         }
     }
 
-    /// The user chose "Let Halflit take over": turns off macOS Auto, then applies the current schedule.
-    /// Only ever called from that button, never on its own.
-    func takeOverFromMacOSAuto() {
-        begin("Halflit took over from macOS Auto and applied your schedule.", properties: nil)
-        if let why = runner.takeOverFromMacOSAuto() {
-            actionProblems.append(Notice("Halflit could not turn off macOS Auto: \(why) Choose Light or Dark in System Settings > Appearance instead.",
-                                         fix: .appearance))
+    // MARK: Appearance permission
+
+    /// What the "Let Halflit manage Appearance?" card shows.
+    enum AppearancePermission: Hashable, Sendable {
+        /// Asking: Allow or Not now.
+        case ask
+        /// Allow worked and Auto reads back as off: the green check.
+        case allowed
+        /// Allow did not turn Auto off: an error line and Try again.
+        case failed(String)
+    }
+
+    /// How long the green check stays before the card goes away.
+    static let appearanceAllowedDuration: Duration = .milliseconds(2500)
+
+    private(set) var appearancePermissionResult: AppearancePermission?
+    /// Not now: the card stays hidden until Halflit quits.
+    private(set) var appearancePermissionDismissed = false
+    @ObservationIgnored private var appearanceAllowedTimer: Task<Void, Never>?
+
+    /// The permission card to show, or nil.
+    var appearancePermission: AppearancePermission? {
+        _ = revision
+        if let appearancePermissionResult { return appearancePermissionResult }
+        guard !appearancePermissionDismissed else { return nil }
+        let asks = (outcome?.problems ?? []).contains { $0.asksAppearancePermission }
+            || applyProblems.contains { $0.asksAppearancePermission }
+        return asks ? .ask : nil
+    }
+
+    /// The user chose Allow: turns off macOS Auto, then applies the current schedule. Shows the green
+    /// check only when Auto reads back as off. Only ever called from that button, never on its own.
+    func allowAppearanceManagement() {
+        clearOutcome()
+        if let why = runner.allowAppearanceManagement() {
+            appearancePermissionResult = .failed("Halflit could not turn off macOS Auto. \(why)")
+            return
         }
+        appearancePermissionResult = .allowed
+        appearanceAllowedTimer?.cancel()
+        appearanceAllowedTimer = Task { [weak self] in
+            try? await Task.sleep(for: Self.appearanceAllowedDuration)
+            guard !Task.isCancelled else { return }
+            self?.finishAppearanceAllowed()
+        }
+    }
+
+    /// The green check has been shown long enough: hide the card.
+    func finishAppearanceAllowed() {
+        guard appearancePermissionResult == .allowed else { return }
+        appearancePermissionResult = nil
+        appearancePermissionDismissed = true
+    }
+
+    /// Not now: hide the permission card for this session. Nothing on the Mac changes.
+    func dismissAppearancePermission() {
+        appearanceAllowedTimer?.cancel()
+        appearancePermissionResult = nil
+        appearancePermissionDismissed = true
+        if outcome?.problems.contains(where: { $0.asksAppearancePermission }) == true { clearOutcome() }
     }
 
     /// Opens the fix for a notice. Location first asks macOS, and opens its settings only when it is off.

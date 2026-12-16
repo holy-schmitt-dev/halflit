@@ -14,14 +14,14 @@ import XCTest
     var results: [SceneProperty: FeatureResult] = [:]
     var originals = Originals()
 
-    /// macOS Appearance Auto as the fake system has it, and how many times a takeover turned it off.
+    /// macOS Appearance Auto as the fake system has it, and how many times Allow turned it off.
     var macOSAuto = false
-    var takeovers = 0
-    var takeoverFails = false
+    var allowCalls = 0
+    var allowFails = false
 
     func turnOffMacOSAuto() throws {
-        if takeoverFails { throw PlatformError("macOS still reports Appearance as Auto after turning it off") }
-        takeovers += 1
+        if allowFails { throw PlatformError("macOS still reports Appearance as Auto after turning it off") }
+        allowCalls += 1
         macOSAuto = false
         results[.appearance] = nil
     }

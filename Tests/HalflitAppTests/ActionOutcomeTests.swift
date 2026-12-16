@@ -22,7 +22,7 @@ import XCTest
         try XCTUnwrap(model.config.quickScenes.first { $0.name == name })
     }
 
-    let autoNotice = Notice("appearance: \(SceneApplier.macOSAutoReason)", fix: .appearance, offersTakeover: true)
+    let autoNotice = Notice(SceneApplier.macOSAutoReason, asksAppearancePermission: true)
 
     func testPickingASceneWhileAutoIsOnShowsTheReasonAndTheSettingsButton() throws {
         let (model, applier, _) = try makeModel()
@@ -131,55 +131,71 @@ import XCTest
         XCTAssertEqual(fallbacks, 1)
     }
 
-    // MARK: Let Halflit take over
+    // MARK: Appearance permission
 
-    func testTheMacOSAutoNoticeOffersTheTakeoverAndKeepsTheSettingsButton() throws {
+    /// A model whose schedule is refused because macOS Auto is on, after a Light pick.
+    func makeAutoModel() throws -> (AppModel, FakeApplier) {
         let (model, applier, _) = try makeModel()
-        applier.results[.appearance] = .unavailable(SceneApplier.macOSAutoReason)
-        model.pick(try quick(model, "Dark"))
-        let problem = try XCTUnwrap(model.outcome?.problems.first)
-        XCTAssertTrue(problem.offersTakeover)
-        XCTAssertEqual(problem.fix, .appearance, "Open Appearance Settings stays as the secondary option")
-        XCTAssertTrue(problem.text.contains("turns off macOS Auto"), problem.text)
-        XCTAssertEqual(applier.takeovers, 0, "Nothing turns Auto off until the user chooses to")
-    }
-
-    func testOtherNoticesDoNotOfferTheTakeover() throws {
-        let (model, _, _) = try makeModel()
-        model.pick(try quick(model, "Dark"))
-        XCTAssertFalse(model.outcome?.problems.contains { $0.offersTakeover } ?? false)
-        XCTAssertFalse(Notice("Something else").offersTakeover)
-    }
-
-    func testTakeoverTurnsOffMacOSAutoAndAppliesTheSchedule() throws {
-        let rules = String(decoding: try JSONEncoder().encode(AppConfig(schedule: Schedule(rules: dayNightRules()))), as: UTF8.self)
-        let (model, applier, _) = try makeModel(configJSON: rules)
         applier.macOSAuto = true
         applier.results[.appearance] = .unavailable(SceneApplier.macOSAutoReason)
         model.pick(try quick(model, "Light"))
-        XCTAssertEqual(model.outcome?.problems, [autoNotice], "notices: \(model.notices) reports: \(model.runner.lastReports) applied: \(applier.applied)")
-
-        model.takeOverFromMacOSAuto()
-        XCTAssertEqual(applier.takeovers, 1)
-        XCTAssertFalse(applier.macOSAuto)
-        let outcome = try XCTUnwrap(model.outcome)
-        XCTAssertTrue(outcome.succeeded, "\(outcome.problems)")
-        XCTAssertEqual(outcome.done, "Halflit took over from macOS Auto and applied your schedule.")
-        XCTAssertTrue(applier.applied.dropLast().last?.appearance == .light || applier.applied.last?.appearance == .light, "The Light pick is still in effect, so it applies now: \(applier.applied)")
-        XCTAssertFalse(model.notices.contains { $0.offersTakeover }, "notices: \(model.notices) reports: \(model.runner.lastReports) applied: \(applier.applied)")
+        return (model, applier)
     }
 
-    func testAFailedTakeoverSaysSoAndKeepsTheSettingsButton() throws {
-        let (model, applier, _) = try makeModel()
-        applier.macOSAuto = true
-        applier.takeoverFails = true
-        applier.results[.appearance] = .unavailable(SceneApplier.macOSAutoReason)
+    func testTheMacOSAutoProblemAsksPermissionInsteadOfShowingANotice() throws {
+        let (model, applier) = try makeAutoModel()
+        XCTAssertEqual(model.outcome?.problems, [autoNotice])
+        XCTAssertEqual(model.appearancePermission, .ask)
+        XCTAssertFalse(model.notices.contains { $0.asksAppearancePermission }, "The permission card replaces the notice")
+        XCTAssertEqual(applier.allowCalls, 0, "Nothing turns Auto off until the user chooses Allow")
+        XCTAssertFalse(autoNotice.text.contains("Appearance:"))
+        XCTAssertFalse(autoNotice.text.contains("System Settings"))
+    }
 
-        model.takeOverFromMacOSAuto()
-        XCTAssertEqual(applier.takeovers, 0)
+    func testOtherNoticesDoNotAskPermission() throws {
+        let (model, _, _) = try makeModel()
+        model.pick(try quick(model, "Dark"))
+        XCTAssertNil(model.appearancePermission)
+        XCTAssertFalse(Notice("Something else").asksAppearancePermission)
+    }
+
+    func testAllowTurnsOffMacOSAutoAndShowsTheCheck() throws {
+        let (model, applier) = try makeAutoModel()
+        model.allowAppearanceManagement()
+        XCTAssertEqual(applier.allowCalls, 1)
+        XCTAssertFalse(applier.macOSAuto)
+        XCTAssertEqual(model.appearancePermission, .allowed, "The green check shows once Auto reads back as off")
+        XCTAssertTrue(applier.applied.last?.appearance == .light, "applied: \(applier.applied) observed: \(applier.observed)")
+
+        model.finishAppearanceAllowed()
+        XCTAssertNil(model.appearancePermission, "The check goes away after it has been shown")
+        XCTAssertEqual(AppModel.appearanceAllowedDuration, .milliseconds(2500))
+    }
+
+    func testAFailedAllowShowsTheErrorAndTryAgainCanSucceed() throws {
+        let (model, applier) = try makeAutoModel()
+        applier.allowFails = true
+        model.allowAppearanceManagement()
+        XCTAssertEqual(applier.allowCalls, 0)
         XCTAssertTrue(applier.macOSAuto)
-        let problem = try XCTUnwrap(model.outcome?.problems.first)
-        XCTAssertTrue(problem.text.contains("could not turn off macOS Auto"), problem.text)
-        XCTAssertEqual(problem.fix, .appearance)
+        guard case .failed(let why)? = model.appearancePermission else {
+            return XCTFail("Expected the error state, got \(String(describing: model.appearancePermission))")
+        }
+        XCTAssertTrue(why.contains("could not turn off macOS Auto"), why)
+
+        applier.allowFails = false
+        model.allowAppearanceManagement()
+        XCTAssertEqual(model.appearancePermission, .allowed)
+    }
+
+    func testNotNowHidesThePermissionCardForTheSessionAndChangesNothing() throws {
+        let (model, applier) = try makeAutoModel()
+        model.dismissAppearancePermission()
+        XCTAssertNil(model.appearancePermission)
+        XCTAssertEqual(applier.allowCalls, 0)
+        XCTAssertTrue(applier.macOSAuto)
+
+        model.pick(try quick(model, "Dark"))
+        XCTAssertNil(model.appearancePermission, "Still hidden after another action while Auto is on")
     }
 }

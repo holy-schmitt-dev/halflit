@@ -76,8 +76,8 @@ import XCTest
         value = appearance
     }
     func macOSAutoIsOn() -> Bool { auto }
-    var takeoverCalls = 0
-    func turnOffMacOSAuto() throws { takeoverCalls += 1; auto = false }
+    var allowCalls = 0
+    func turnOffMacOSAuto() throws { allowCalls += 1; auto = false }
 }
 
 @MainActor final class FakeTheme: DevThemeAdapter {

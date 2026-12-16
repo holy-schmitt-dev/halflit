@@ -1,4 +1,5 @@
 import HalflitHooks
+import PlatformKit
 import SchedulerCore
 import SwiftUI
 
@@ -207,11 +208,17 @@ struct EdgePopover: View {
     @ViewBuilder private var messages: some View {
         let outcome = model.outcome
         let notices = model.notices
-        if outcome != nil || !notices.isEmpty {
+        let permission = model.appearancePermission
+        if outcome != nil || !notices.isEmpty || permission != nil {
             VStack(alignment: .leading, spacing: 8) {
-                if let outcome { EdgeOutcomeView(outcome: outcome, openSettings: { model.perform($0) }, takeOver: { model.takeOverFromMacOSAuto() }) }
+                if let permission {
+                    AppearancePermissionCard(state: permission, allow: { model.allowAppearanceManagement() },
+                                             notNow: { model.dismissAppearancePermission() },
+                                             openSettings: { model.perform(.appearance) })
+                }
+                if let outcome { EdgeOutcomeView(outcome: outcome, openSettings: { model.perform($0) }) }
                 ForEach(notices, id: \.self) { notice in
-                    EdgeNoticeView(notice: notice, openSettings: { model.perform($0) }, takeOver: { model.takeOverFromMacOSAuto() })
+                    EdgeNoticeView(notice: notice, openSettings: { model.perform($0) })
                 }
             }
             .padding(.horizontal, 24)
@@ -267,46 +274,174 @@ struct FooterButtonStyle: ButtonStyle {
     }
 }
 
-/// A notice in the new style: flat, with a divider outline when it carries a fix.
-struct EdgeNoticeView: View {
-    let notice: Notice
-    let openSettings: (SettingsFix) -> Void
-    /// Turns off macOS Auto and applies the schedule. Only the macOS Auto notice shows it.
-    var takeOver: () -> Void = {}
+/// A card in the edge style: flat, outlined with the divider color, 16 pt padding.
+struct EdgeCard<Content: View>: View {
+    @ViewBuilder let content: Content
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label {
-                Text(notice.text).fixedSize(horizontal: false, vertical: true)
-            } icon: {
-                Image(systemName: notice.fix == .location ? "location" : "exclamationmark.triangle")
+        VStack(alignment: .leading, spacing: 12) { content }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .overlay {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(Edge.divider(contrast: contrast, scheme: scheme), lineWidth: contrast == .increased ? 2 : 1)
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Notice: \(notice.text)")
-            if notice.offersTakeover {
-                Button("Let Halflit take over", action: takeOver)
-                    .buttonStyle(PlainEdgeButtonStyle())
-                    .accessibilityLabel("Let Halflit take over")
-                    .accessibilityHint("Turns off macOS Auto appearance and applies your schedule now.")
+    }
+}
+
+/// A small text link under a card's buttons, still a 44 pt hit area.
+struct EdgeLinkButtonStyle: ButtonStyle {
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var scheme
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(Edge.body(13, .medium))
+            .foregroundStyle(Edge.secondaryText(contrast: contrast, scheme: scheme))
+            .underline()
+            .frame(minHeight: Edge.minHit)
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
+/// "Let Halflit manage Appearance?": asks permission to turn off macOS Auto, then confirms with a
+/// green check once Auto reads back as off.
+struct AppearancePermissionCard: View {
+    let state: AppModel.AppearancePermission
+    let allow: () -> Void
+    let notNow: () -> Void
+    let openSettings: () -> Void
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        EdgeCard {
+            switch state {
+            case .allowed:
+                HStack(spacing: 10) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 22))
+                        .foregroundStyle(Color.green)
+                        .accessibilityHidden(true)
+                    Text("Halflit is managing Appearance")
+                        .font(Edge.body(15, .semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Halflit is managing Appearance")
+                .frame(minHeight: Edge.minHit)
+            case .ask, .failed:
+                Text("Let Halflit manage Appearance?")
+                    .font(Edge.body(15, .semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                Text(SceneApplier.macOSAutoReason)
+                    .font(Edge.body(14))
+                    .foregroundStyle(Edge.secondaryText(contrast: contrast, scheme: scheme))
+                    .fixedSize(horizontal: false, vertical: true)
+                if case .failed(let why) = state {
+                    Label {
+                        Text(why).fixedSize(horizontal: false, vertical: true)
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle")
+                    }
+                    .font(Edge.body(13, .medium))
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Error: \(why)")
+                }
+                HStack(spacing: 20) {
+                    Button(isFailed ? "Try again" : "Allow", action: allow)
+                        .buttonStyle(PillButtonStyle(height: 44, hugs: true))
+                        .accessibilityHint("Turns off macOS Auto so Halflit can switch Light and Dark.")
+                    Button("Not now", action: notNow)
+                        .buttonStyle(PlainEdgeButtonStyle())
+                        .accessibilityHint("Hides this until Halflit quits. macOS Auto stays on.")
+                }
+                Button("Open Appearance Settings", action: openSettings)
+                    .buttonStyle(EdgeLinkButtonStyle())
+                    .accessibilityHint("Opens System Settings.")
             }
-            if let fix = notice.fix {
+        }
+        .onAppear { announce() }
+        .onChange(of: state) { announce() }
+    }
+
+    private var isFailed: Bool {
+        if case .failed = state { return true }
+        return false
+    }
+
+    private func announce() {
+        switch state {
+        case .allowed:
+            AccessibilityNotification.Announcement("Halflit is managing Appearance").post()
+        case .failed(let why):
+            AccessibilityNotification.Announcement(why).post()
+        case .ask:
+            break
+        }
+    }
+}
+
+/// A notice in the new style. Notices with an action are cards with a real button.
+struct EdgeNoticeView: View {
+    let notice: Notice
+    let openSettings: (SettingsFix) -> Void
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        if notice.fix == .location {
+            EdgeCard {
+                Label {
+                    Text("Location is approximate").font(Edge.body(15, .semibold))
+                } icon: {
+                    Image(systemName: "location")
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+                Text(locationBody)
+                    .font(Edge.body(14))
+                    .foregroundStyle(Edge.secondaryText(contrast: contrast, scheme: scheme))
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Use precise location") { openSettings(.location) }
+                    .buttonStyle(PillButtonStyle(height: 44, hugs: true))
+                    .accessibilityHint(SettingsFix.location.hint)
+            }
+        } else if let fix = notice.fix {
+            EdgeCard {
+                Label {
+                    Text(notice.text).fixedSize(horizontal: false, vertical: true)
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle")
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Notice: \(notice.text)")
                 Button(fix.buttonTitle) { openSettings(fix) }
-                    .buttonStyle(PlainEdgeButtonStyle())
+                    .buttonStyle(PillButtonStyle(height: 44, hugs: true))
                     .accessibilityLabel(fix.buttonTitle)
                     .accessibilityHint(fix.hint)
             }
-        }
-        .font(Edge.body())
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(notice.fix == nil ? 0 : 12)
-        .overlay {
-            if notice.fix != nil {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(Edge.divider(contrast: contrast, scheme: scheme), lineWidth: contrast == .increased ? 2 : 1)
+            .font(Edge.body())
+        } else {
+            Label {
+                Text(notice.text).fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: "exclamationmark.triangle")
             }
+            .font(Edge.body())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Notice: \(notice.text)")
         }
+    }
+
+    private var locationBody: String {
+        notice.text.hasPrefix("Location is approximate")
+            ? "Sunrise and sunset come from your time zone. Precise location makes them accurate."
+            : notice.text
     }
 }
 
@@ -314,7 +449,6 @@ struct EdgeNoticeView: View {
 struct EdgeOutcomeView: View {
     let outcome: ActionOutcome
     let openSettings: (SettingsFix) -> Void
-    var takeOver: () -> Void = {}
 
     var body: some View {
         Group {
@@ -324,12 +458,14 @@ struct EdgeOutcomeView: View {
                 } icon: {
                     Image(systemName: "checkmark.circle")
                 }
+                .font(Edge.body())
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Done: \(outcome.done)")
-            } else {
+            } else if outcome.problems.contains(where: { !$0.asksAppearancePermission }) {
                 VStack(alignment: .leading, spacing: 8) {
-                    ForEach(outcome.problems, id: \.self) { problem in
-                        EdgeNoticeView(notice: problem, openSettings: openSettings, takeOver: takeOver)
+                    // The macOS Auto problem is the permission card, shown above.
+                    ForEach(outcome.problems.filter { !$0.asksAppearancePermission }, id: \.self) { problem in
+                        EdgeNoticeView(notice: problem, openSettings: openSettings)
                     }
                 }
             }
@@ -339,7 +475,8 @@ struct EdgeOutcomeView: View {
     }
 
     private func announce() {
-        let text = outcome.succeeded ? outcome.done : outcome.problems.map(\.text).joined(separator: " ")
+        let text = outcome.succeeded ? outcome.done
+            : outcome.problems.map { $0.asksAppearancePermission ? "Let Halflit manage Appearance?" : $0.text }.joined(separator: " ")
         AccessibilityNotification.Announcement(text).post()
     }
 }

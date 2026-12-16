@@ -10,7 +10,7 @@ import SchedulerCore
     /// sunset. Halflit warns instead of fighting it (docs/SPEC.md 5.2).
     func macOSAutoIsOn() -> Bool
     /// Turns off System Settings > Appearance Auto, so Halflit can switch. Only called when the user
-    /// chooses "Let Halflit take over"; never on its own. Throws unless Auto reads back as off.
+    /// chooses Allow on the Appearance permission card; never on its own. Throws unless Auto reads back as off.
     func turnOffMacOSAuto() throws
 }
 
