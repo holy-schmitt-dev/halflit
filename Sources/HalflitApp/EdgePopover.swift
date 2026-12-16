@@ -13,6 +13,8 @@ struct EdgePopover: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.colorScheme) private var scheme
+    /// The edge being dragged. The field and the countdown preview it; the rule is saved on release.
+    @State private var drag: EdgeDrag?
 
     private var layout: PopoverLayout {
         PopoverHeadline.layout(hasRules: model.hasRules, isHeld: model.heldSwitch != nil)
@@ -33,6 +35,7 @@ struct EdgePopover: View {
         .frame(width: Edge.popoverWidth, alignment: .leading)
         .background(Edge.background)
         .animation(Edge.motion(reduceMotion: reduceMotion), value: layout)
+        .onDisappear { drag = nil }
         .background {
             // Command-Q quits while the popover has focus. The visible Quit is in the row below.
             Button("Quit Halflit", action: quit)
@@ -47,7 +50,7 @@ struct EdgePopover: View {
 
     private var main: some View {
         VStack(alignment: .leading, spacing: 0) {
-            headlineBlock(model.popoverHeadline, bigSize: Edge.popoverCountdown, bigLine: 80, topPadding: 24)
+            headlineBlock(model.popoverHeadline(previewing: drag), bigSize: Edge.popoverCountdown, bigLine: 80, topPadding: 24)
             dayField
             PhaseButtons(selection: model.appearanceMode) { model.setAppearanceMode($0) }
                 .padding(.horizontal, 24)
@@ -136,13 +139,13 @@ struct EdgePopover: View {
     // MARK: Held (States.dc.html)
 
     private var held: some View {
-        let field = model.dayField()
+        let field = model.dayField(previewing: drag)
         let target = model.runner.lastStep?.state.scene.appearance
         let due = target == .light ? field.light?.fraction : field.dark?.fraction
         return VStack(alignment: .leading, spacing: 0) {
             headlineBlock(model.popoverHeadline, bigSize: 60, bigLine: 64, topPadding: 24)
             DayField(layout: field, nightColor: Edge.nightField, heldDue: due,
-                     move: { model.moveEdge($0, to: $1) }, nudge: { model.nudgeEdge($0, byMinutes: $1) })
+                     drag: preview, move: finishDrag, nudge: { model.nudgeEdge($0, byMinutes: $1) })
             VStack(spacing: 8) {
                 Button(model.heldActionTitle) { model.applyHeldAnyway() }
                     .buttonStyle(PillButtonStyle())
@@ -187,8 +190,15 @@ struct EdgePopover: View {
     }
 
     private var dayField: some View {
-        DayField(layout: model.dayField(), move: { model.moveEdge($0, to: $1) },
+        DayField(layout: model.dayField(previewing: drag), drag: preview, move: finishDrag,
                  nudge: { model.nudgeEdge($0, byMinutes: $1) })
+    }
+
+    private func preview(_ edge: FieldEdge, _ fraction: Double) { drag = EdgeDrag(id: edge.id, fraction: fraction) }
+
+    private func finishDrag(_ edge: FieldEdge, _ fraction: Double) {
+        model.moveEdge(edge, to: fraction)
+        drag = nil
     }
 
     /// Notices, action outcomes and errors, which the design does not draw.

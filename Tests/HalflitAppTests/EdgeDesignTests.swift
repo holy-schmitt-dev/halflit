@@ -197,6 +197,64 @@ import XCTest
         XCTAssertTrue(headline.detail?.hasPrefix("Nothing switches before 7:00 AM tomorrow") ?? false, headline.detail ?? "nil")
     }
 
+    func testAnchorWording() {
+        func solar(_ event: SolarEvent, _ offset: Int) -> Trigger { .solar(event: event, offsetMinutes: offset, fallback: nil) }
+        XCTAssertEqual(PopoverHeadline.anchor(solar(.sunset, -20)), "20 min before sunset")
+        XCTAssertEqual(PopoverHeadline.anchor(solar(.sunrise, 65)), "1 h 5 min after sunrise")
+        XCTAssertEqual(PopoverHeadline.anchor(solar(.civilDusk, 0)), "at civil dusk")
+        XCTAssertEqual(PopoverHeadline.anchor(.fixed(time: LocalTime(hour: 7, minute: 0))), "fixed time")
+    }
+
+    /// While an edge is dragged its time and the countdown follow, and nothing is saved until release.
+    func testDraggingPreviewsTheTimeAndCountdownWithoutSaving() throws {
+        let model = try makeModel(rules: rules())
+        let edge = try XCTUnwrap(model.dayField().light)
+        let drag = EdgeDrag(id: edge.id, fraction: 6.0 / 24)
+        XCTAssertEqual(model.dayField(previewing: drag).light?.time, "6:00 AM")
+        XCTAssertEqual(model.popoverHeadline(previewing: drag).big, "10h")
+        XCTAssertEqual(model.popoverHeadline(previewing: drag).detail, "6:00 AM tomorrow, fixed time")
+        XCTAssertEqual(model.dayField().light?.time, "7:00 AM", "the preview saves nothing")
+
+        model.moveEdge(edge, to: drag.fraction)
+        XCTAssertEqual(model.dayField().light?.time, "6:00 AM")
+        XCTAssertEqual(model.popoverHeadline.big, "10h")
+    }
+
+    func testAnEdgeDraggedPastEitherEndStaysToday() throws {
+        let model = try makeModel(rules: rules())
+        let dark = try XCTUnwrap(model.dayField().dark)
+        for fraction in [-0.5, 0, 1, 1.5] {
+            XCTAssertNotNil(model.dayField(previewing: EdgeDrag(id: dark.id, fraction: fraction)).dark, "\(fraction)")
+        }
+    }
+
+    /// The held text names the switch that waits, not the one after it, even when another rule fires meanwhile.
+    func testHeldHeadlineNamesTheWaitingSwitch() throws {
+        let toneID = UUID()
+        let all = rules() + [Rule(id: toneID, trigger: .fixed(time: LocalTime(hour: 16, minute: 5)), scene: Scene(trueTone: false))]
+        let directory = try makeTempDirectory()
+        let fixed = all.map { rule in
+            var rule = rule
+            if rule.id == eveningID { rule.trigger = .fixed(time: LocalTime(hour: 16, minute: 0)) }
+            return rule
+        }
+        try JSONEncoder().encode(AppConfig(schedule: Schedule(rules: fixed)))
+            .write(to: directory.appending(path: ConfigStore.configName))
+        let clock = TestClock(chicagoTime(2026, 12, 15, 15, 0))
+        let signals = FakeSignals(), wake = FakeWake()
+        let model = AppModel(store: ConfigStore(directory: directory, now: { clock.now }), makeApplier: { _, _ in FakeApplier() },
+                             makeSignals: { _ in signals }, wake: wake, fixer: FakeFixer(), loginService: FakeLoginService(),
+                             activation: FakeActivation(), now: { clock.now }, timeZone: { chicago })
+        model.start(workspace: NotificationCenter(), local: NotificationCenter())
+        signals.active = [.microphone]
+        clock.now = chicagoTime(2026, 12, 15, 16, 10)
+        wake.fire()
+        XCTAssertEqual(model.popoverHeadline.kicker, "Held: call")
+        XCTAssertEqual(model.popoverHeadline.big, "Still light")
+        XCTAssertEqual(model.popoverHeadline.detail, "Dark was due at 4:00 PM. It switches when your call ends.")
+        XCTAssertEqual(model.heldActionTitle, "Go dark anyway")
+    }
+
     func testMenuBarMarks() {
         XCTAssertEqual(MenuBarMark(StatusText.glyph(appearance: .light, isPaused: false, isHeld: false)), .light)
         XCTAssertEqual(MenuBarMark(StatusText.glyph(appearance: .dark, isPaused: false, isHeld: false)), .dark)

@@ -29,8 +29,6 @@ Halflit bundles these fonts and registers them for its own process at launch. Th
 | Space Grotesk SemiBold, by the Space Grotesk Project Authors | `Sources/HalflitApp/Resources/Fonts/SpaceGrotesk-SemiBold.ttf` | SIL Open Font License 1.1 | `LICENSES/OFL-SpaceGrotesk.txt` |
 | Geist Regular, Medium and SemiBold, by the Geist Project Authors | `Sources/HalflitApp/Resources/Fonts/Geist-Regular.ttf`, `Geist-Medium.ttf`, `Geist-SemiBold.ttf` | SIL Open Font License 1.1 | `LICENSES/OFL-Geist.txt` |
 
-`Sources/HalflitApp/Resources/Fonts/` also holds the Fraunces and Atkinson Hyperlegible files staged earlier (`LICENSES/OFL-Fraunces.txt`, `LICENSES/OFL-AtkinsonHyperlegible.txt`). The current design does not use them, and the app does not register them.
-
 ## Data
 
 The city list built into Halflit (`Sources/SchedulerCore/Cities.swift`) is a short hand-written table of city names, country codes, rounded coordinates and time zone names. It is not copied from a third-party dataset.

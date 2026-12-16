@@ -9,6 +9,7 @@
 #   Halflit.app/Contents/PkgInfo
 #   Halflit.app/Contents/MacOS/HalflitApp           (CFBundleExecutable, the menu bar app)
 #   Halflit.app/Contents/MacOS/halflit              (the command line)
+#   Halflit.app/Contents/Resources/Halflit_HalflitApp.bundle  (the app's fonts)
 #   Halflit.app/Contents/XPCServices/HalflitHelper.xpc/Contents/Info.plist
 #                                                   (from Packaging/HalflitHelper-Info.plist)
 #   Halflit.app/Contents/XPCServices/HalflitHelper.xpc/Contents/MacOS/HalflitHelper
@@ -79,18 +80,21 @@ BIN="$(swift build -c release --show-bin-path)"
 for product in HalflitApp HalflitHelper halflit; do
     [[ -x "$BIN/$product" ]] || fail "built executable not found: $BIN/$product"
 done
+FONTS_BUNDLE="Halflit_HalflitApp.bundle"
+[[ -d "$BIN/$FONTS_BUNDLE" ]] || fail "built resource bundle not found: $BIN/$FONTS_BUNDLE"
 
 # 2. Lay out the bundle. Only the previous Halflit.app in the output directory is replaced.
 if [[ -e "$APP" ]]; then
     [[ "$APP" == "$OUT/Halflit.app" && -d "$APP" ]] || fail "unexpected item at $APP"
     rm -rf "$APP"
 fi
-mkdir -p "$CONTENTS/MacOS" "$XPC/Contents/MacOS"
+mkdir -p "$CONTENTS/MacOS" "$CONTENTS/Resources" "$XPC/Contents/MacOS"
 
 cp "$APP_PLIST_SRC" "$CONTENTS/Info.plist"
 printf 'APPL????' > "$CONTENTS/PkgInfo"
 cp "$BIN/HalflitApp" "$CONTENTS/MacOS/HalflitApp"
 cp "$BIN/halflit" "$CONTENTS/MacOS/halflit"
+cp -R "$BIN/$FONTS_BUNDLE" "$CONTENTS/Resources/$FONTS_BUNDLE"
 cp "$HELPER_PLIST_SRC" "$XPC/Contents/Info.plist"
 cp "$BIN/HalflitHelper" "$XPC/Contents/MacOS/HalflitHelper"
 chmod 755 "$CONTENTS/MacOS/HalflitApp" "$CONTENTS/MacOS/halflit" "$XPC/Contents/MacOS/HalflitHelper"
@@ -114,6 +118,9 @@ for path in "${required[@]}"; do
 done
 for path in "$CONTENTS/MacOS/HalflitApp" "$CONTENTS/MacOS/halflit" "$XPC/Contents/MacOS/HalflitHelper"; do
     [[ -x "$path" ]] || fail "not executable: ${path#"$OUT/"}"
+done
+for font in SpaceGrotesk-SemiBold Geist-Regular Geist-Medium Geist-SemiBold; do
+    [[ -n "$(find "$CONTENTS/Resources/$FONTS_BUNDLE" -name "$font.ttf" -print)" ]] || fail "missing font $font.ttf"
 done
 plutil -lint "$CONTENTS/Info.plist" || fail "app Info.plist failed plutil -lint"
 plutil -lint "$XPC/Contents/Info.plist" || fail "helper Info.plist failed plutil -lint"

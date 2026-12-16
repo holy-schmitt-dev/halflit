@@ -22,7 +22,7 @@ struct FieldEdge: Identifiable, Hashable, Sendable {
     let fraction: Double
     /// "7:11 AM".
     let time: String
-    /// "Sunrise", "Sunset - 20 min", "Fixed time".
+    /// "at sunrise", "20 min before sunset", "fixed time".
     let anchor: String
     /// False for a solar rule using its fallback time today.
     let isAdjustable: Bool
@@ -55,7 +55,9 @@ struct DayFieldLayout: Hashable, Sendable {
                 strip.rules.first { $0.id == chip.id }?.scene.appearance == appearance
             }
             guard let chip = candidates.first else { return nil }
-            return FieldEdge(id: chip.id, side: side, fraction: chip.fraction, time: chip.time, anchor: chip.anchor,
+            let trigger = strip.rules.first { $0.id == chip.id }?.trigger
+            return FieldEdge(id: chip.id, side: side, fraction: chip.fraction, time: chip.time,
+                             anchor: chip.isAdjustable ? trigger.map(PopoverHeadline.anchor) ?? chip.anchor : chip.anchor,
                              isAdjustable: chip.isAdjustable)
         }
         light = edge(.light, .light)
@@ -133,12 +135,26 @@ struct DayField: View {
     var heldDue: Double?
     /// Shows the first-run dashed lines instead of edges.
     var isFirstRun = false
+    /// Reports an edge while it is dragged. The caller passes back a layout with the edge moved, so its
+    /// time, the sun fill and the countdown all follow the pointer.
+    var drag: ((FieldEdge, Double) -> Void)?
     /// Moves an edge to a fraction of the day (end of a drag).
     var move: ((FieldEdge, Double) -> Void)?
     /// Moves an edge by minutes (arrow keys, VoiceOver).
     var nudge: ((FieldEdge, Int) -> Void)?
 
-    @State private var drag: (id: UUID, fraction: Double)?
+    /// The edge last grabbed with the pointer and where it was then. The focus ring is for the keyboard,
+    /// so it stays hidden for this edge until a key is used.
+    @State private var grab: Grab?
+
+    private struct Grab {
+        let id: UUID
+        let fraction: Double
+        let start: CGPoint
+        var moved = false
+        var isDown = true
+    }
+
     @FocusState private var focused: UUID?
 
     private static let handleWidth: CGFloat = 44
@@ -161,7 +177,7 @@ struct DayField: View {
                         if edge.isAdjustable, move != nil || nudge != nil {
                             handle(edge, width: width)
                         } else {
-                            handleShape.position(x: shown(edge) * width, y: 74).accessibilityHidden(true)
+                            handleShape.position(x: edge.fraction * width, y: 74).accessibilityHidden(true)
                         }
                     }
                 }
@@ -175,23 +191,7 @@ struct DayField: View {
         .accessibilityValue(layout.accessibilitySummary)
     }
 
-    private func shown(_ edge: FieldEdge) -> Double {
-        drag?.id == edge.id ? drag?.fraction ?? edge.fraction : edge.fraction
-    }
-
-    private var litRanges: [ClosedRange<Double>] {
-        guard let drag else { return layout.litRanges }
-        var copy = layout
-        if copy.light?.id == drag.id, let l = copy.light {
-            copy.light = FieldEdge(id: l.id, side: l.side, fraction: drag.fraction, time: l.time, anchor: l.anchor,
-                                   isAdjustable: l.isAdjustable)
-        }
-        if copy.dark?.id == drag.id, let d = copy.dark {
-            copy.dark = FieldEdge(id: d.id, side: d.side, fraction: drag.fraction, time: d.time, anchor: d.anchor,
-                                  isAdjustable: d.isAdjustable)
-        }
-        return copy.litRanges
-    }
+    private var litRanges: [ClosedRange<Double>] { layout.litRanges }
 
     private func fills(width: CGFloat) -> some View {
         ForEach(Array(litRanges.enumerated()), id: \.offset) { _, range in
@@ -282,51 +282,65 @@ struct DayField: View {
             .frame(width: 10, height: 36)
     }
 
-    /// The light time sits left of its edge, the dark time right of its edge.
+    /// The light time sits left of its edge, the dark time right of its edge. Near an end of the day,
+    /// where it would be cut off, it moves to the other side.
     @ViewBuilder private func labels(_ edge: FieldEdge, width: CGFloat) -> some View {
-        let x = CGFloat(shown(edge)) * width
+        let x = CGFloat(edge.fraction) * width
+        let room: CGFloat = 12 + 60
+        let onLeft = edge.side == .light ? x >= room : x + room > width
+        let middle = Double((x + (onLeft ? -room / 2 : room / 2)) / width)
         Text(edge.time)
             .font(Edge.body(12, .medium))
-            .foregroundStyle(Edge.fieldLabel)
+            .foregroundStyle(layout.isLit(at: middle) ? Edge.curveOverSun : Edge.fieldLabel)
             .fixedSize()
             .padding(.top, 12)
-            .frame(width: width, alignment: edge.side == .light ? .trailing : .leading)
-            .offset(x: edge.side == .light ? x - 12 - width : x + 12)
+            .frame(width: width, alignment: onLeft ? .trailing : .leading)
+            .offset(x: onLeft ? x - 12 - width : x + 12)
             .accessibilityHidden(true)
+    }
+
+    /// Where a drag puts the grabbed edge: it moves as far as the pointer does, so grabbing the handle
+    /// off center does not make it jump.
+    private func dragged(_ value: DragGesture.Value, width: CGFloat) -> Double {
+        (grab?.fraction ?? 0) + Double(value.translation.width / width)
     }
 
     private func handle(_ edge: FieldEdge, width: CGFloat) -> some View {
         let label = "\(edge.side.name) at \(edge.time), \(edge.anchor.lowercasedFirst)"
-        return Button {} label: {
-            handleShape
-                .frame(width: Self.handleWidth, height: DayFieldGeometry.height)
-                .contentShape(Rectangle())
-                .edgeFocusRing(focused == edge.id, radius: 6)
-        }
-        .buttonStyle(.plain)
-        .focusable()
-        .focused($focused, equals: edge.id)
-        .focusEffectDisabled()
-        .onKeyPress(.leftArrow) { nudge?(edge, -StripEdit.snapMinutes); return .handled }
-        .onKeyPress(.rightArrow) { nudge?(edge, StripEdit.snapMinutes); return .handled }
-        .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .named(Self.space))
-            .onChanged { value in
-                drag = (edge.id, Double(min(max(value.location.x, 0), width) / width))
+        // Not a Button: its own press handling would keep the drag from reporting until release.
+        return handleShape
+            .frame(width: Self.handleWidth, height: DayFieldGeometry.height)
+            .contentShape(Rectangle())
+            .edgeFocusRing(focused == edge.id && grab?.id != edge.id, radius: 6)
+            .focusable()
+            .focused($focused, equals: edge.id)
+            .focusEffectDisabled()
+            .onKeyPress(.leftArrow) { grab = nil; nudge?(edge, -StripEdit.snapMinutes); return .handled }
+            .onKeyPress(.rightArrow) { grab = nil; nudge?(edge, StripEdit.snapMinutes); return .handled }
+            .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space))
+                .onChanged { value in
+                    if grab?.isDown != true || grab?.start != value.startLocation {
+                        grab = Grab(id: edge.id, fraction: edge.fraction, start: value.startLocation)
+                    }
+                    if value.translation.width != 0 { grab?.moved = true }
+                    if grab?.moved == true { drag?(edge, dragged(value, width: width)) }
+                }
+                .onEnded { value in
+                    // A click that never moved changes nothing.
+                    if grab?.moved == true { move?(edge, dragged(value, width: width)) }
+                    grab?.isDown = false
+                })
+            .onChange(of: focused) { if focused != grab?.id { grab = nil } }
+            .position(x: CGFloat(edge.fraction) * width, y: DayFieldGeometry.height / 2)
+            .accessibilityLabel(label)
+            .accessibilityHint("Use the left and right arrow keys to move it.")
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: nudge?(edge, StripEdit.snapMinutes)
+                case .decrement: nudge?(edge, -StripEdit.snapMinutes)
+                @unknown default: break
+                }
             }
-            .onEnded { _ in
-                if let drag, drag.id == edge.id { move?(edge, drag.fraction) }
-                drag = nil
-            })
-        .position(x: CGFloat(shown(edge)) * width, y: DayFieldGeometry.height / 2)
-        .accessibilityLabel(label)
-        .accessibilityHint("Use the left and right arrow keys to move it.")
-        .accessibilityAdjustableAction { direction in
-            switch direction {
-            case .increment: nudge?(edge, StripEdit.snapMinutes)
-            case .decrement: nudge?(edge, -StripEdit.snapMinutes)
-            @unknown default: break
-            }
-        }
     }
 
     private func dashedLines(width: CGFloat) -> some View {
@@ -582,9 +596,9 @@ struct PillButtonStyle: ButtonStyle {
                 .font(Edge.body(14, .semibold))
                 .foregroundStyle(kind == .sun ? Theme.color(Edge.curveOverSunRGB) : Edge.background)
                 .frame(maxWidth: .infinity, minHeight: height)
-                .background(Capsule().fill(kind == .sun ? Edge.sun : Edge.text))
+                .background(Capsule(style: .circular).fill(kind == .sun ? Edge.sun : Edge.text))
                 .opacity(configuration.isPressed ? 0.8 : 1)
-                .contentShape(Capsule())
+                .contentShape(Capsule(style: .circular))
                 .edgeFocusRing(focused, radius: height / 2)
         }
     }

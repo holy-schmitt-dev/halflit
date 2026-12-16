@@ -50,6 +50,17 @@ final class PackagingScriptTests: XCTestCase {
         }
     }
 
+    func testScriptBundlesTheFontsBeforeSigning() throws {
+        let script = try text("scripts/package-app.sh")
+        let copy = try XCTUnwrap(script.range(of: "cp -R \"$BIN/$FONTS_BUNDLE\" \"$CONTENTS/Resources/$FONTS_BUNDLE\""))
+        let sign = try XCTUnwrap(script.range(of: "codesign --force --sign - --timestamp=none \"$APP\""))
+        XCTAssertLessThan(copy.lowerBound, sign.lowerBound)
+        XCTAssertTrue(script.contains("FONTS_BUNDLE=\"Halflit_HalflitApp.bundle\""))
+        for font in ["SpaceGrotesk-SemiBold", "Geist-Regular", "Geist-Medium", "Geist-SemiBold"] {
+            XCTAssertTrue(script.contains(font), "script does not check for \(font)")
+        }
+    }
+
     func testScriptSignsAdHocInsideOutAndVerifies() throws {
         let script = try text("scripts/package-app.sh")
         let helper = try XCTUnwrap(script.range(of: "codesign --force --sign - --timestamp=none \"$XPC\""))
