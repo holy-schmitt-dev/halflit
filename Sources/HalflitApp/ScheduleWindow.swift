@@ -1,8 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// The Schedule window (docs/SPEC.md 4.1): a row of section names beside the window buttons, and one
-/// section below it, in the design in docs/DESIGN.md.
+/// The Schedule window (docs/SPEC.md 4.1): native macOS toolbar tabs, an icon with its label under it,
+/// for Schedule, Looks, Hold and Settings, and one section below the toolbar.
 struct ScheduleWindow: View {
     static let id = "schedule"
 
@@ -13,12 +13,27 @@ struct ScheduleWindow: View {
         case settings = "Settings"
 
         var id: String { rawValue }
+
+        /// The SF Symbol on the tab.
+        var symbol: String {
+            switch self {
+            case .schedule: "calendar"
+            case .looks: "circle.lefthalf.filled"
+            case .hold: "hand.raised"
+            case .settings: "gearshape"
+            }
+        }
+
+        var toolbarID: NSToolbarItem.Identifier { NSToolbarItem.Identifier("halflit.section.\(rawValue)") }
+
+        init?(toolbarID: NSToolbarItem.Identifier) {
+            guard let match = Self.allCases.first(where: { $0.toolbarID == toolbarID }) else { return nil }
+            self = match
+        }
     }
 
     let model: AppModel
     @State var section = Section.schedule
-    @FocusState private var focused: Section?
-    @Environment(\.edgeColors) private var colors
 
     /// Two columns of rules and editor need this much; the other sections' columns need less.
     private static let wideWidth: CGFloat = 980
@@ -26,19 +41,16 @@ struct ScheduleWindow: View {
 
     var body: some View {
         GeometryReader { geo in
-            VStack(alignment: .leading, spacing: 0) {
-                navigation(titleBar: geo.safeAreaInsets.top)
-                GeometryReader { area in
-                    TimelineView(.everyMinute) { _ in
-                        ScrollView { content(width: geo.size.width, height: area.size.height) }
-                    }
-                }
+            TimelineView(.everyMinute) { _ in
+                ScrollView { content(width: geo.size.width, height: geo.size.height) }
             }
-            .ignoresSafeArea(edges: .top)
         }
         .font(Edge.body(Edge.windowBody))
         .foregroundStyle(Edge.text)
         .background(Edge.background)
+        .background(SectionToolbar(section: $section))
+        .background(sectionShortcuts)
+        .navigationTitle(section.rawValue)
         .frame(minWidth: 720, minHeight: 520)
         .onAppear { model.scheduleWindowOpened() }
         .onDisappear {
@@ -60,31 +72,111 @@ struct ScheduleWindow: View {
         }
     }
 
-    /// The section names, level with the window buttons when they sit in a title bar.
-    private func navigation(titleBar: CGFloat) -> some View {
-        HStack(spacing: 28) {
-            ForEach(Section.allCases) { item in
-                let on = item == section
-                Button { section = item } label: {
-                    Text(item.rawValue)
-                        .font(Edge.body(Edge.windowBody, on ? .semibold : .medium))
-                        .foregroundStyle(on ? colors.accent : Edge.text)
-                        .frame(height: max(titleBar, 28))
-                        .frame(minHeight: Edge.minHit, alignment: .top)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .focused($focused, equals: item)
-                .focusEffectDisabled()
-                .edgeFocusRing(focused == item)
-                .accessibilityAddTraits(on ? [.isSelected] : [])
+    /// Cmd-1 to Cmd-4 switch sections.
+    private var sectionShortcuts: some View {
+        ZStack {
+            ForEach(Array(Section.allCases.enumerated()), id: \.element) { index, item in
+                Button(item.rawValue) { section = item }
+                    .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
             }
-            Spacer(minLength: 0)
         }
-        // Clear of the window buttons.
-        .padding(.leading, 96)
-        .background { Color.clear.contentShape(Rectangle()).gesture(WindowDragGesture()) }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Sections")
+        .opacity(0)
+        .frame(width: 0, height: 0)
+        .accessibilityHidden(true)
     }
 }
+
+/// Puts the native preference-style toolbar on the window: selectable items with the standard
+/// selection highlight, centered like Safari and Mail settings.
+private struct SectionToolbar: NSViewRepresentable {
+    @Binding var section: ScheduleWindow.Section
+
+    func makeCoordinator() -> Coordinator { Coordinator(section: $section) }
+
+    func makeNSView(context: Context) -> NSView {
+        let view = HostView()
+        view.coordinator = context.coordinator
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        context.coordinator.section = $section
+        DispatchQueue.main.async {
+            context.coordinator.install(on: view.window)
+            context.coordinator.syncSelection()
+        }
+    }
+
+    /// Installs the toolbar once the view is in its window, whenever that happens.
+    final class HostView: NSView {
+        weak var coordinator: Coordinator?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard window != nil else { return }
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.coordinator?.install(on: self.window)
+            }
+        }
+    }
+
+    @MainActor final class Coordinator: NSObject, NSToolbarDelegate {
+        var section: Binding<ScheduleWindow.Section>
+        private weak var toolbar: NSToolbar?
+
+        init(section: Binding<ScheduleWindow.Section>) { self.section = section }
+
+        func install(on window: NSWindow?) {
+            guard let window else { return }
+            window.toolbarStyle = .preference
+            if window.toolbar?.identifier != Self.identifier {
+                let bar = NSToolbar(identifier: Self.identifier)
+                bar.delegate = self
+                bar.displayMode = .iconAndLabel
+                bar.allowsUserCustomization = false
+                window.toolbar = bar
+            }
+            toolbar = window.toolbar
+            syncSelection()
+        }
+
+        func syncSelection() {
+            guard let toolbar, toolbar.selectedItemIdentifier != section.wrappedValue.toolbarID else { return }
+            toolbar.selectedItemIdentifier = section.wrappedValue.toolbarID
+        }
+
+        static let identifier = NSToolbar.Identifier("halflit.sections")
+
+        private var itemIDs: [NSToolbarItem.Identifier] { ScheduleWindow.Section.allCases.map(\.toolbarID) }
+
+        func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+            [.flexibleSpace] + itemIDs + [.flexibleSpace]
+        }
+
+        func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+            itemIDs + [.flexibleSpace]
+        }
+
+        func toolbarSelectableItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { itemIDs }
+
+        func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier,
+                     willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
+            guard let item = ScheduleWindow.Section(toolbarID: itemIdentifier) else { return nil }
+            let toolbarItem = NSToolbarItem(itemIdentifier: itemIdentifier)
+            toolbarItem.label = item.rawValue
+            toolbarItem.paletteLabel = item.rawValue
+            toolbarItem.image = NSImage(systemSymbolName: item.symbol, accessibilityDescription: item.rawValue)
+            toolbarItem.target = self
+            toolbarItem.action = #selector(select(_:))
+            toolbarItem.isBordered = true
+            return toolbarItem
+        }
+
+        @objc private func select(_ sender: NSToolbarItem) {
+            guard let item = ScheduleWindow.Section(toolbarID: sender.itemIdentifier) else { return }
+            section.wrappedValue = item
+        }
+    }
+}
+

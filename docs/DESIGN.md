@@ -47,6 +47,9 @@ Three extra states, as in `docs/design/States.dc.html`:
 
 Behaviors the design does not draw stay reachable and use the same controls: the other pause lengths, quick scenes other than Light and Dark, notices, action outcomes, errors, location permission states, and Quit.
 
+## Schedule window navigation
+The Schedule window uses the standard macOS preference toolbar (`NSToolbar` with `.preference` style, icon and label). Four selectable tabs sit centered under the window title, an SF Symbol with its name under it: Schedule (`calendar`), Looks (`circle.lefthalf.filled`), Hold (`hand.raised`) and Settings (`gearshape`). The selected tab gets the standard toolbar highlight, and the window title shows the section name. The title bar is no longer hidden, so the tabs never share space with the window buttons. Cmd-1 to Cmd-4 switch sections, and each tab is labeled for VoiceOver by its section name. The window keeps its 720 pt minimum width; the toolbar fits there and the section layouts stack as before.
+
 ## Looks, Hold and Settings
 Laid out as in `docs/design/Looks.dc.html`, `Hold.dc.html` and `Settings.dc.html`. Columns stack in a narrow window.
 
