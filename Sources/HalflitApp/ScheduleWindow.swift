@@ -273,19 +273,22 @@ private struct FeaturesSection: View {
                 .quietText()
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(model.privateFeatures) { feature in
+                let isOn = model.isPrivateFeatureOn(feature.key)
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(feature.name).font(Theme.label)
-                        Label(Self.describe(feature.state), systemImage: Self.symbol(feature.state))
+                        Label(isOn ? Self.describe(feature.state) : "Off",
+                              systemImage: isOn ? Self.symbol(feature.state) : "circle")
                             .quietText()
                     }
                     Spacer()
-                    Toggle("On", isOn: Binding(get: { model.isPrivateFeatureOn(feature.key) },
-                                               set: { model.setPrivateFeature(feature.key, on: $0) }))
-                        .toggleStyle(.switch)
-                        .tint(Theme.accent)
-                        .labelsHidden()
-                        .accessibilityLabel("Use \(feature.name)")
+                    if feature.offersSwitch(isOn: isOn) {
+                        Toggle("On", isOn: Binding(get: { isOn }, set: { model.setPrivateFeature(feature.key, on: $0) }))
+                            .toggleStyle(.switch)
+                            .tint(Theme.accent)
+                            .labelsHidden()
+                            .accessibilityLabel("Use \(feature.name)")
+                    }
                 }
                 .padding(Theme.Space.m)
                 .glassSurface(.ink, radius: Theme.Radius.row)

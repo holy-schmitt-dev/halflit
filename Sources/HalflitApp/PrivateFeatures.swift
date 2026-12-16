@@ -39,6 +39,13 @@ struct PrivateFeatureStatus: Hashable, Sendable, Identifiable {
     var state: State
     var id: String { key }
 
+    /// A feature this Mac cannot use gets no switch, only the reason. One the user turned off is not
+    /// probed and also reports as unavailable, so it keeps its switch: that is the way back on.
+    func offersSwitch(isOn: Bool) -> Bool {
+        if isOn, case .unavailable = state { return false }
+        return true
+    }
+
     static let all: [PrivateFeatureStatus] = Feature.allCases.map {
         PrivateFeatureStatus(key: $0.rawValue, name: PrivateFeatureApplier.displayName($0), state: .notChecked)
     }

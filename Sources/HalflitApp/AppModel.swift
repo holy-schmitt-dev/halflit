@@ -596,6 +596,8 @@ struct ActionOutcome: Hashable, Sendable {
         var updated = config
         if on { updated.disabledPrivateFeatures.remove(key) } else { updated.disabledPrivateFeatures.insert(key) }
         save(updated)
+        // The last answer was for the other setting.
+        if let index = privateFeatures.firstIndex(where: { $0.key == key }) { privateFeatures[index].state = .notChecked }
         checkPrivateFeatures()
     }
 

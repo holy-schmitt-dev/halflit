@@ -142,12 +142,15 @@ final class DayStripTests: XCTestCase {
 
 @MainActor final class FakeProber: PrivateFeatureProbing {
     var calls: [Set<String>] = []
+    /// Features this Mac does not have.
+    var missing: Set<String> = []
 
     func probe(disabled: Set<String>, completion: @escaping @MainActor @Sendable (PrivateFeatureStatus) -> Void) {
         calls.append(disabled)
         for feature in PrivateFeatureStatus.all {
             var status = feature
-            status.state = disabled.contains(feature.key) ? .unavailable("Turned off in Settings") : .untested
+            status.state = disabled.contains(feature.key) ? .unavailable("Turned off in Settings")
+                : missing.contains(feature.key) ? .unavailable("This Mac does not have it") : .untested
             completion(status)
         }
     }
@@ -207,6 +210,27 @@ final class DayStripTests: XCTestCase {
         XCTAssertEqual(model.privateFeatures.first { $0.key == "nightShift" }?.state, .unavailable("Turned off in Settings"))
         model.setPrivateFeature("nightShift", on: true)
         XCTAssertTrue(model.isPrivateFeatureOn("nightShift"))
+    }
+
+    func testOnlyFeaturesThisMacHasOfferASwitch() throws {
+        let prober = FakeProber()
+        prober.missing = ["trueTone"]
+        let (model, _, _) = try makeModel(prober: prober)
+        func offers(_ key: String) -> Bool? {
+            model.privateFeatures.first { $0.key == key }?.offersSwitch(isOn: model.isPrivateFeatureOn(key))
+        }
+        XCTAssertEqual(offers("trueTone"), true, "not checked yet")
+        model.checkPrivateFeatures()
+        XCTAssertEqual(offers("trueTone"), false)
+        XCTAssertEqual(offers("nightShift"), true)
+        model.setPrivateFeature("nightShift", on: false)
+        XCTAssertEqual(offers("nightShift"), true, "a feature the user turned off can be turned back on")
+
+        // A display with True Tone is connected: the setting was never changed, so it works again.
+        prober.missing = []
+        model.checkPrivateFeatures()
+        XCTAssertEqual(offers("trueTone"), true)
+        XCTAssertTrue(model.isPrivateFeatureOn("trueTone"))
     }
 
     func testGuardAndManualChangeSettingsAreSaved() throws {
