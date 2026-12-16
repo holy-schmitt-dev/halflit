@@ -1,0 +1,112 @@
+import Foundation
+import XCTest
+
+/// Checks the packaging inputs (scripts/package-app.sh and the Info.plist templates in Packaging/)
+/// without running the script, codesign or the app. Read-only.
+final class PackagingScriptTests: XCTestCase {
+    static let repoRoot = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+
+    func text(_ relativePath: String) throws -> String {
+        try String(contentsOf: Self.repoRoot.appendingPathComponent(relativePath), encoding: .utf8)
+    }
+
+    func plist(_ relativePath: String) throws -> [String: Any] {
+        let data = try Data(contentsOf: Self.repoRoot.appendingPathComponent(relativePath))
+        let value = try PropertyListSerialization.propertyList(from: data, options: [], format: nil)
+        return try XCTUnwrap(value as? [String: Any], "\(relativePath) is not a dictionary")
+    }
+
+    func testScriptIsBashAndResolvesTheRepoFromItsOwnLocation() throws {
+        let script = try text("scripts/package-app.sh")
+        XCTAssertTrue(script.hasPrefix("#!/usr/bin/env bash\n"))
+        XCTAssertTrue(script.contains("set -euo pipefail"))
+        XCTAssertTrue(script.contains("${BASH_SOURCE[0]}"))
+        XCTAssertTrue(script.contains("$ROOT/dist"))
+        XCTAssertFalse(script.contains("/Users/"))
+        XCTAssertFalse(script.contains("xcodebuild"))
+        for product in ["HalflitApp", "HalflitHelper", "halflit"] {
+            XCTAssertTrue(script.contains(product))
+        }
+        XCTAssertTrue(script.contains("swift build -c release --product"))
+    }
+
+    func testScriptLaysOutTheBundle() throws {
+        let script = try text("scripts/package-app.sh")
+        for piece in [
+            "Halflit.app",
+            "CONTENTS=\"$APP/Contents\"",
+            "XPC=\"$CONTENTS/XPCServices/HalflitHelper.xpc\"",
+            "\"$CONTENTS/MacOS/HalflitApp\"",
+            "\"$CONTENTS/MacOS/halflit\"",
+            "\"$CONTENTS/Info.plist\"",
+            "\"$CONTENTS/PkgInfo\"",
+            "\"$XPC/Contents/MacOS/HalflitHelper\"",
+            "\"$XPC/Contents/Info.plist\"",
+            "Packaging/Halflit-Info.plist",
+            "Packaging/HalflitHelper-Info.plist"
+        ] {
+            XCTAssertTrue(script.contains(piece), "script is missing \(piece)")
+        }
+    }
+
+    func testScriptSignsAdHocInsideOutAndVerifies() throws {
+        let script = try text("scripts/package-app.sh")
+        let helper = try XCTUnwrap(script.range(of: "codesign --force --sign - --timestamp=none \"$XPC\""))
+        let cli = try XCTUnwrap(script.range(of: "codesign --force --sign - --timestamp=none --identifier com.holyschmittstudios.Halflit.cli \"$CONTENTS/MacOS/halflit\""))
+        let app = try XCTUnwrap(script.range(of: "codesign --force --sign - --timestamp=none \"$APP\""))
+        XCTAssertLessThan(helper.lowerBound, cli.lowerBound)
+        XCTAssertLessThan(cli.lowerBound, app.lowerBound)
+        XCTAssertFalse(script.contains("--entitlements"))
+        XCTAssertTrue(script.contains("codesign --verify --deep --strict"))
+        XCTAssertTrue(script.contains("plutil -lint \"$CONTENTS/Info.plist\""))
+        XCTAssertTrue(script.contains("plutil -lint \"$XPC/Contents/Info.plist\""))
+    }
+
+    func testScriptNeverLaunchesOrReachesTheNetwork() throws {
+        let lines = try text("scripts/package-app.sh").split(separator: "\n")
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("#") }
+        for line in lines {
+            for word in ["open ", "curl", "wget", "git ", "sudo", "launchctl", "notarytool", "~/"] {
+                XCTAssertFalse(line.contains(word), "script line uses \(word): \(line)")
+            }
+        }
+    }
+
+    func testAppInfoPlist() throws {
+        let info = try plist("Packaging/Halflit-Info.plist")
+        XCTAssertEqual(info["CFBundleIdentifier"] as? String, "com.holyschmittstudios.Halflit")
+        XCTAssertEqual(info["CFBundleExecutable"] as? String, "HalflitApp")
+        XCTAssertEqual(info["CFBundleName"] as? String, "Halflit")
+        XCTAssertEqual(info["CFBundleDisplayName"] as? String, "Halflit")
+        XCTAssertEqual(info["CFBundlePackageType"] as? String, "APPL")
+        XCTAssertEqual(info["CFBundleShortVersionString"] as? String, "0.1.0")
+        XCTAssertEqual(info["CFBundleVersion"] as? String, "1")
+        XCTAssertEqual(info["LSMinimumSystemVersion"] as? String, "26.0")
+        XCTAssertEqual(info["LSUIElement"] as? Bool, true)
+        let types = try XCTUnwrap(info["CFBundleURLTypes"] as? [[String: Any]])
+        XCTAssertEqual(types.count, 1)
+        XCTAssertEqual(types.first?["CFBundleURLSchemes"] as? [String], ["halflit"])
+        let location = try XCTUnwrap(info["NSLocationWhenInUseUsageDescription"] as? String)
+        XCTAssertTrue(location.contains("sunrise and sunset"))
+        XCTAssertTrue(location.contains("this Mac"))
+    }
+
+    func testHelperInfoPlist() throws {
+        let info = try plist("Packaging/HalflitHelper-Info.plist")
+        XCTAssertEqual(info["CFBundlePackageType"] as? String, "XPC!")
+        XCTAssertEqual(info["CFBundleIdentifier"] as? String, "com.holyschmittstudios.Halflit.Helper")
+        XCTAssertEqual(info["CFBundleExecutable"] as? String, "HalflitHelper")
+        let service = try XCTUnwrap(info["XPCService"] as? [String: Any])
+        XCTAssertEqual(service["ServiceType"] as? String, "Application")
+    }
+
+    func testPackagingInputsArePublicSafe() throws {
+        for path in ["scripts/package-app.sh", "Packaging/Halflit-Info.plist", "Packaging/HalflitHelper-Info.plist"] {
+            let content = try text(path)
+            XCTAssertFalse(content.contains("/Users/"), "\(path) has a home path")
+            XCTAssertNil(content.range(of: #"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"#, options: .regularExpression),
+                         "\(path) has an email address")
+        }
+    }
+}

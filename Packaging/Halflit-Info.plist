@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleExecutable</key>
+	<string>HalflitApp</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.holyschmittstudios.Halflit</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>Halflit</string>
+	<key>CFBundleDisplayName</key>
+	<string>Halflit</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.1.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>26.0</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.utilities</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>Copyright (c) 2026 Holy Schmitt Studios LLC. MIT License.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.holyschmittstudios.Halflit</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>halflit</string>
+			</array>
+		</dict>
+	</array>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Used on this Mac only to calculate sunrise and sunset. Your location is never sent anywhere.</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Used to ask System Events to switch light and dark mode, and Terminal to switch its profile if you name one.</string>
+</dict>
+</plist>

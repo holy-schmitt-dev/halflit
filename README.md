@@ -66,6 +66,14 @@ swift test
 
 Packaging the app (`Halflit.app` with its Info.plist, the `halflit://` URL type, the helper at `Contents/XPCServices/HalflitHelper.xpc`, entitlements and signing) is a later manual step and is not described here yet. Until the helper is bundled, Night Shift, True Tone, brightness and keyboard backlight report that the helper could not be reached, and links and Shortcuts actions are not registered with macOS.
 
+### Build the app from source
+
+```sh
+scripts/package-app.sh
+```
+
+This builds the three executables in release and writes `dist/Halflit.app` with the helper at `Contents/XPCServices/HalflitHelper.xpc`, the `halflit` command line at `Contents/MacOS/halflit` and the `halflit://` URL type. You can pass another output folder inside the repo as the only argument. The app is ad-hoc signed, so it is meant for the Mac that built it. It is not notarized and has no icon. The script checks the bundle and its signature but does not open the app.
+
 ## Private macOS interfaces
 
 Night Shift, True Tone, display brightness and the keyboard backlight have no public macOS API. Halflit uses Apple's private interfaces for them, the same ones several open-source Mac utilities use (see [THIRD_PARTY.md](THIRD_PARTY.md)). They can change or stop working in any macOS update. This is why they are kept apart from everything else:
