@@ -1,10 +1,10 @@
 # Halflit privacy
 
-Last updated: December 15, 2026
+Last updated: December 21, 2026
 
 Halflit runs only on your Mac. It does not collect, send or sell any data. It has no analytics, no crash reporting service, no ads, no third-party code and no account, and it makes no network requests.
 
-This describes the code in this repository today. Halflit has no release yet. This policy will be updated before any change to what Halflit reads, stores or sends.
+This describes the code in this repository today and the signed, notarized release built from it (version 0.1.3, on GitHub Releases). This policy will be updated before any change to what Halflit reads, stores or sends.
 
 ## Files Halflit keeps
 

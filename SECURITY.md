@@ -14,7 +14,7 @@ Halflit is a free project maintained on a best-effort basis. We will reply as so
 
 ## Supported versions
 
-Halflit has no release yet. Reports are taken against the latest code on the `main` branch.
+Reports are taken against the latest release and the latest code on the `main` branch.
 
 ## In scope
 
@@ -33,7 +33,7 @@ These are the places where input from outside Halflit reaches it:
 - Halflit is not sandboxed, because it needs to script System Events and Terminal and edit other apps' settings files.
 - Any process running as you can post a request to the app or open a `halflit://` link. These can only do what the command set allows: show status, apply a scene you configured, pause and resume.
 - The answers to `halflit://status`, `next` and `doctor` links go only to the system log.
-- Halflit is not signed or notarized yet. Builds you make yourself are as trustworthy as the toolchain and the code you built from.
+- Official releases on GitHub are signed with a Developer ID and notarized by Apple. Builds you make yourself have neither, and are as trustworthy as the toolchain and the code you built from.
 
 ## Out of scope
 
